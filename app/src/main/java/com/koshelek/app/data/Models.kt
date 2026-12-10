@@ -1,0 +1,89 @@
+package com.koshelek.app.data
+
+import kotlinx.serialization.Serializable
+import java.util.UUID
+
+@Serializable
+enum class TxType { EXPENSE, INCOME, TRANSFER }
+
+@Serializable
+enum class Recurrence { DAILY, WEEKLY, MONTHLY }
+
+@Serializable
+enum class AppTheme { SYSTEM, LIGHT, DARK }
+
+@Serializable
+data class Account(
+    val id: String = newId(),
+    val name: String,
+    val icon: String = "wallet",
+    val color: Long = 0xFF6E8B74,
+    val initialBalanceCents: Long = 0L,
+    val archived: Boolean = false,
+)
+
+@Serializable
+data class Category(
+    val id: String = newId(),
+    val name: String,
+    val type: TxType,
+    val icon: String = "other",
+    val color: Long = 0xFF90A4AE,
+)
+
+@Serializable
+data class Transaction(
+    val id: String = newId(),
+    val type: TxType,
+    val amountCents: Long,
+    val accountId: String,
+    val toAccountId: String? = null,
+    val categoryId: String? = null,
+    val note: String = "",
+    val dateMillis: Long = System.currentTimeMillis(),
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+@Serializable
+data class Budget(
+    val id: String = newId(),
+    val categoryId: String,
+    val limitCents: Long,
+)
+
+@Serializable
+data class RecurringRule(
+    val id: String = newId(),
+    val type: TxType,
+    val amountCents: Long,
+    val accountId: String,
+    val categoryId: String? = null,
+    val note: String = "",
+    val recurrence: Recurrence,
+    val nextDateEpochDay: Long,
+    val active: Boolean = true,
+)
+
+@Serializable
+data class Preferences(
+    val theme: AppTheme = AppTheme.SYSTEM,
+    val dynamicColor: Boolean = true,
+)
+
+@Serializable
+data class AppData(
+    val schema: Int = 1,
+    val accounts: List<Account> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val transactions: List<Transaction> = emptyList(),
+    val budgets: List<Budget> = emptyList(),
+    val recurring: List<RecurringRule> = emptyList(),
+    val preferences: Preferences = Preferences(),
+    val seeded: Boolean = false,
+)
+
+fun newId(): String = UUID.randomUUID().toString()
+
+fun AppData.account(id: String?): Account? = accounts.firstOrNull { it.id == id }
+fun AppData.category(id: String?): Category? = categories.firstOrNull { it.id == id }
+fun AppData.budgetFor(categoryId: String?): Budget? = budgets.firstOrNull { it.categoryId == categoryId }
