@@ -65,7 +65,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text("Кошелёк", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Версия 1.1",
+                "Версия 1.2",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
