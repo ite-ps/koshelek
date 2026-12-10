@@ -58,7 +58,9 @@ import com.koshelek.app.data.Transaction
 import com.koshelek.app.data.TxType
 import com.koshelek.app.data.account
 import com.koshelek.app.data.category
+import com.koshelek.app.data.currencyOf
 import com.koshelek.app.ui.AppIcons
+import com.koshelek.app.ui.transferReceivedCents
 import java.time.YearMonth
 
 @Composable
@@ -213,6 +215,23 @@ fun MonthSwitcher(
     modifier: Modifier = Modifier,
     canGoNext: Boolean = true,
 ) {
+    PeriodSwitcher(
+        label = Formats.monthTitle(month),
+        onPrevious = onPrevious,
+        onNext = onNext,
+        modifier = modifier,
+        canGoNext = canGoNext,
+    )
+}
+
+@Composable
+fun PeriodSwitcher(
+    label: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+    canGoNext: Boolean = true,
+) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -223,16 +242,16 @@ fun MonthSwitcher(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onPrevious) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий месяц")
+                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Предыдущий период")
             }
             Text(
-                text = Formats.monthTitle(month),
+                text = label,
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onNext, enabled = canGoNext) {
-                Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий месяц")
+                Icon(Icons.Rounded.ChevronRight, contentDescription = "Следующий период")
             }
         }
     }
@@ -297,6 +316,9 @@ fun TransactionRow(
         TxType.TRANSFER -> MaterialTheme.colorScheme.onSurfaceVariant
         TxType.EXPENSE -> MaterialTheme.colorScheme.onSurface
     }
+    val currency = data.currencyOf(transaction.accountId)
+    val destinationCurrency = data.currencyOf(transaction.toAccountId)
+    val showReceived = isTransfer && destinationCurrency != currency
 
     Row(
         modifier = Modifier
@@ -324,12 +346,24 @@ fun TransactionRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = Formats.signedMoney(transaction.amountCents, transaction.type),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Medium,
-            color = amountColor,
-        )
+        Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+            Text(
+                text = Formats.signedMoney(transaction.amountCents, transaction.type, currency),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = amountColor,
+            )
+            if (showReceived) {
+                Text(
+                    text = "\u2192 " + Formats.moneyIn(
+                        transferReceivedCents(data, transaction),
+                        destinationCurrency,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

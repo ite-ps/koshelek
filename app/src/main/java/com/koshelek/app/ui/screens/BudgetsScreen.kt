@@ -373,7 +373,7 @@ fun BudgetEditScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = MaterialTheme.shapes.medium,
                 supportingText = {
-                    Text("Сколько вы готовы потратить на категорию за месяц")
+                    Text("Лимит в рублях. Расходы в других валютах пересчитываются по курсам.")
                 },
             )
 

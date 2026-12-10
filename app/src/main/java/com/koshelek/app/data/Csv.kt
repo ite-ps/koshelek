@@ -1,6 +1,7 @@
 package com.koshelek.app.data
 
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 object Csv {
 
@@ -10,14 +11,28 @@ object Csv {
 
     fun export(data: AppData): String {
         val accountNames = data.accounts.associate { it.id to it.name }
+        val accountCurrencies = data.accounts.associate { it.id to it.currency }
         val categoryNames = data.categories.associate { it.id to it.name }
 
-        val header = listOf("Дата", "Тип", "Сумма", "Категория", "Счёт", "Счёт получателя", "Заметка")
-            .joinToString(SEP.toString())
+        val header = listOf(
+            "Дата", "Тип", "Сумма", "Категория", "Счёт", "Счёт получателя",
+            "Заметка", "Валюта", "Сумма получателя", "Валюта получателя",
+        ).joinToString(SEP.toString())
 
         val rows = data.transactions
             .sortedBy { it.dateMillis }
             .map { tx ->
+                val sourceCurrency = accountCurrencies[tx.accountId] ?: Currencies.BASE
+                val destinationCurrency = tx.toAccountId?.let { accountCurrencies[it] }.orEmpty()
+                val received = if (tx.type == TxType.TRANSFER) {
+                    tx.toAmountCents ?: if (sourceCurrency == destinationCurrency) {
+                        tx.amountCents
+                    } else {
+                        convert(tx.amountCents, sourceCurrency, destinationCurrency, data.rates)
+                    }
+                } else {
+                    null
+                }
                 listOf(
                     Formats.csvDateTime(tx.dateMillis),
                     typeLabel(tx.type),
@@ -26,6 +41,9 @@ object Csv {
                     accountNames[tx.accountId] ?: "",
                     tx.toAccountId?.let { accountNames[it] } ?: "",
                     tx.note,
+                    sourceCurrency,
+                    received?.let { Formats.plainAmount(it) } ?: "",
+                    if (tx.type == TxType.TRANSFER) destinationCurrency else "",
                 ).joinToString(SEP.toString()) { escape(it) }
             }
 
@@ -48,13 +66,19 @@ object Csv {
         val imported = mutableListOf<Transaction>()
         var skipped = 0
 
-        fun accountByName(name: String): Account {
+        fun validCurrency(code: String, fallback: String = Currencies.BASE): String {
+            val normalized = code.trim().uppercase()
+            return if (Currencies.all.any { it.code == normalized }) normalized else fallback
+        }
+
+        fun accountByName(name: String, currencyHint: String): Account {
             val existing = accounts.firstOrNull { it.name.equals(name, ignoreCase = true) }
             if (existing != null) return existing
             val created = Account(
                 name = name,
                 icon = "wallet",
                 color = Defaults.accountColors[accounts.size % Defaults.accountColors.size],
+                currency = validCurrency(currencyHint),
             )
             accounts.add(created)
             return created
@@ -84,6 +108,7 @@ object Csv {
             val type = parseType(cell(1))
             val amount = Formats.parseCents(cell(2))
             val date = Formats.parseCsvDate(cell(0)) ?: System.currentTimeMillis()
+            val rowCurrency = cell(7).ifBlank { Currencies.BASE }
 
             if (type == null || amount == null || amount <= 0) {
                 skipped++
@@ -98,7 +123,7 @@ object Csv {
 
             when (type) {
                 TxType.EXPENSE, TxType.INCOME -> {
-                    val account = accountByName(accountName)
+                    val account = accountByName(accountName, rowCurrency)
                     val category = categoryByName(cell(3), type)
                     imported += Transaction(
                         type = type,
@@ -115,13 +140,17 @@ object Csv {
                         skipped++
                         continue
                     }
-                    val from = accountByName(accountName)
-                    val to = accountByName(toName)
+                    val toCurrencyHint = cell(9).ifBlank { rowCurrency }
+                    val from = accountByName(accountName, rowCurrency)
+                    val to = accountByName(toName, toCurrencyHint)
+                    val explicitReceived = Formats.parseCents(cell(8))?.takeIf { it > 0 }
                     imported += Transaction(
                         type = TxType.TRANSFER,
                         amountCents = amount,
                         accountId = from.id,
                         toAccountId = to.id,
+                        toAmountCents = explicitReceived
+                            ?: if (from.currency == to.currency) amount else null,
                         categoryId = null,
                         note = cell(6),
                         dateMillis = date,
@@ -136,6 +165,18 @@ object Csv {
             categories = categories,
             transactions = data.transactions + imported,
         ) to ImportResult(imported.size, skipped)
+    }
+
+    private fun convert(
+        cents: Long,
+        from: String,
+        to: String,
+        rates: List<CurrencyRate>,
+    ): Long {
+        val fromRate = Currencies.rateFor(rates, from)
+        val toRate = Currencies.rateFor(rates, to)
+        if (fromRate <= 0.0 || toRate <= 0.0) return cents
+        return (cents.toDouble() * fromRate / toRate).roundToLong()
     }
 
     private fun typeLabel(type: TxType): String = when (type) {

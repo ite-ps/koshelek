@@ -65,7 +65,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text("Кошелёк", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Версия 1.0",
+                "Версия 1.1",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -80,7 +80,7 @@ fun AboutScreen(onBack: () -> Unit) {
             ) {
                 Text(
                     "Простой и быстрый учёт доходов и расходов в стиле Material You. " +
-                        "Без рекламы, без регистрации и без интернета.",
+                        "Несколько валют, поиск, бюджеты и виджет. Без рекламы, без регистрации и без интернета.",
                     modifier = Modifier.padding(18.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -99,6 +99,24 @@ fun AboutScreen(onBack: () -> Unit) {
                     text = "Динамические цвета из обоев на Android 12+ и фирменная палитра на старых версиях.",
                 )
                 FeatureRow(
+                    icon = "currency",
+                    color = 0xFF4DB6ACL,
+                    title = "Несколько валют",
+                    text = "Счета в рублях, долларах, евро и других валютах. Курсы задаются вручную.",
+                )
+                FeatureRow(
+                    icon = "search",
+                    color = 0xFF64B5F6L,
+                    title = "Поиск и история",
+                    text = "Мгновенный поиск по заметкам, категориям, счетам, суммам и датам.",
+                )
+                FeatureRow(
+                    icon = "widget",
+                    color = 0xFF7986CBL,
+                    title = "Виджет",
+                    text = "Баланс и расходы за месяц на главном экране, плюс быстрая кнопка добавления.",
+                )
+                FeatureRow(
                     icon = "savings",
                     color = 0xFFFFB74DL,
                     title = "Бюджеты",
@@ -114,7 +132,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     icon = "export",
                     color = 0xFF4DB6ACL,
                     title = "CSV",
-                    text = "Экспорт и импорт операций для резервной копии или переезда.",
+                    text = "Экспорт и импорт операций с валютами для резервной копии или переезда.",
                 )
                 FeatureRow(
                     icon = "info",

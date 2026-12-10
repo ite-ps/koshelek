@@ -14,7 +14,10 @@ import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDate
 
-class WalletRepository(filesDir: File) {
+class WalletRepository(
+    filesDir: File,
+    private val onDataChanged: ((AppData) -> Unit)? = null,
+) {
 
     private val file = File(filesDir, "koshelek.json")
     private val json = Json {
@@ -35,7 +38,10 @@ class WalletRepository(filesDir: File) {
     private suspend fun saveLoop() {
         for (ignored in saveSignal) {
             val snapshot = _state.value ?: continue
-            runCatching { write(snapshot) }
+            runCatching {
+                write(snapshot)
+                onDataChanged?.invoke(snapshot)
+            }
         }
     }
 
@@ -49,6 +55,7 @@ class WalletRepository(filesDir: File) {
         data = RecurringEngine.applyDue(data, LocalDate.now())
 
         _state.value = data
+        runCatching { onDataChanged?.invoke(data) }
         saveSignal.trySend(Unit)
     }
 

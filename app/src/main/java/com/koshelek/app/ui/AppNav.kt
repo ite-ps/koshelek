@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,10 +42,12 @@ import com.koshelek.app.ui.screens.BudgetEditScreen
 import com.koshelek.app.ui.screens.BudgetsScreen
 import com.koshelek.app.ui.screens.CategoriesScreen
 import com.koshelek.app.ui.screens.CategoryEditScreen
+import com.koshelek.app.ui.screens.CurrencySettingsScreen
 import com.koshelek.app.ui.screens.HomeScreen
 import com.koshelek.app.ui.screens.MoreScreen
 import com.koshelek.app.ui.screens.RecurringEditScreen
 import com.koshelek.app.ui.screens.RecurringScreen
+import com.koshelek.app.ui.screens.SearchScreen
 import com.koshelek.app.ui.screens.StatsScreen
 import com.koshelek.app.ui.screens.TransactionEditScreen
 
@@ -56,6 +59,8 @@ object Routes {
     const val ACCOUNTS = "accounts"
     const val CATEGORIES = "categories"
     const val RECURRING = "recurring"
+    const val CURRENCIES = "currencies"
+    const val SEARCH = "search"
     const val APPEARANCE = "appearance"
     const val ABOUT = "about"
 
@@ -88,11 +93,23 @@ private val bottomDestinations = listOf(
 )
 
 @Composable
-fun AppRoot(viewModel: WalletViewModel, data: AppData) {
+fun AppRoot(
+    viewModel: WalletViewModel,
+    data: AppData,
+    openAddTransaction: Boolean = false,
+    onOpenAddHandled: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = bottomDestinations.any { it.route == currentRoute }
+
+    LaunchedEffect(openAddTransaction) {
+        if (openAddTransaction) {
+            navController.navigate(Routes.transactionEdit(type = TxType.EXPENSE))
+            onOpenAddHandled()
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -150,6 +167,7 @@ fun AppRoot(viewModel: WalletViewModel, data: AppData) {
                     onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
                     onEditAccount = { navController.navigate(Routes.accountEdit(it)) },
                     onEditTransaction = { navController.navigate(Routes.transactionEdit(it)) },
+                    onSearch = { navController.navigate(Routes.SEARCH) },
                 )
             }
 
@@ -175,6 +193,8 @@ fun AppRoot(viewModel: WalletViewModel, data: AppData) {
                     onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
                     onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
                     onOpenRecurring = { navController.navigate(Routes.RECURRING) },
+                    onOpenCurrencies = { navController.navigate(Routes.CURRENCIES) },
+                    onOpenSearch = { navController.navigate(Routes.SEARCH) },
                     onOpenAppearance = { navController.navigate(Routes.APPEARANCE) },
                     onOpenAbout = { navController.navigate(Routes.ABOUT) },
                 )
@@ -352,6 +372,25 @@ fun AppRoot(viewModel: WalletViewModel, data: AppData) {
                     dynamicColor = data.preferences.dynamicColor,
                     onSetTheme = { viewModel.setTheme(it) },
                     onSetDynamic = { viewModel.setDynamicColor(it) },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.CURRENCIES) {
+                CurrencySettingsScreen(
+                    data = data,
+                    onSave = {
+                        viewModel.setRates(it)
+                        navController.popBackStack()
+                    },
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(Routes.SEARCH) {
+                SearchScreen(
+                    data = data,
+                    onEditTransaction = { navController.navigate(Routes.transactionEdit(it)) },
                     onBack = { navController.popBackStack() },
                 )
             }

@@ -11,6 +11,7 @@ import com.koshelek.app.data.AppTheme
 import com.koshelek.app.data.Budget
 import com.koshelek.app.data.Category
 import com.koshelek.app.data.Csv
+import com.koshelek.app.data.CurrencyRate
 import com.koshelek.app.data.Defaults
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.RecurringRule
@@ -142,6 +143,10 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setDynamicColor(enabled: Boolean) = repository.update { data ->
         data.copy(preferences = data.preferences.copy(dynamicColor = enabled))
+    }
+
+    fun setRates(rates: List<CurrencyRate>) = repository.update { data ->
+        data.copy(rates = rates)
     }
 
     fun resetAll() {

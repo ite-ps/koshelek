@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Checkroom
 import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileDownload
@@ -25,9 +26,11 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Subscriptions
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -57,6 +60,9 @@ object AppIcons {
         "freelance" to Icons.Rounded.LaptopMac,
         "percent" to Icons.Rounded.Percent,
         "other" to Icons.Rounded.Category,
+        "currency" to Icons.Rounded.CurrencyExchange,
+        "search" to Icons.Rounded.Search,
+        "widget" to Icons.Rounded.Widgets,
         "export" to Icons.Rounded.FileDownload,
         "import" to Icons.Rounded.FileUpload,
         "palette" to Icons.Rounded.Palette,

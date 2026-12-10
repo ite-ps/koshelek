@@ -52,14 +52,27 @@ object Formats {
         }
     }
 
-    fun signedMoney(cents: Long, type: TxType, withSymbol: Boolean = true): String {
+    fun signedMoney(
+        cents: Long,
+        type: TxType,
+        currency: String = Currencies.BASE,
+        withSymbol: Boolean = true,
+    ): String {
         val value = abs(cents)
+        val formatted = when {
+            withSymbol -> moneyIn(value, currency)
+            else -> money(value, withSymbol = false)
+        }
         return when (type) {
-            TxType.EXPENSE -> "\u2212" + money(value, withSymbol)
-            TxType.INCOME -> "+" + money(value, withSymbol)
-            TxType.TRANSFER -> money(value, withSymbol)
+            TxType.EXPENSE -> "\u2212" + formatted
+            TxType.INCOME -> "+" + formatted
+            TxType.TRANSFER -> formatted
         }
     }
+
+    fun moneyIn(cents: Long, currency: String, forceDecimals: Boolean = false): String =
+        money(cents, withSymbol = false, forceDecimals = forceDecimals) +
+            " " + Currencies.symbol(currency)
 
     fun plainAmount(cents: Long): String {
         val neg = if (cents < 0) "-" else ""
@@ -90,6 +103,20 @@ object Formats {
             BigDecimal(s).setScale(2, RoundingMode.HALF_UP).movePointRight(2).longValueExact()
         }.getOrNull()
     }
+
+    fun parseRate(text: String): Double? {
+        val cleaned = text.trim()
+            .replace("\u00A0", "")
+            .replace(" ", "")
+            .replace(',', '.')
+        if (cleaned.isEmpty()) return null
+        return runCatching { BigDecimal(cleaned).toDouble() }
+            .getOrNull()
+            ?.takeIf { it > 0.0 && it.isFinite() }
+    }
+
+    fun rateForInput(rate: Double): String =
+        BigDecimal.valueOf(rate).stripTrailingZeros().toPlainString().replace('.', ',')
 
     fun monthTitle(month: YearMonth): String = "${MONTHS_NOM[month.monthValue - 1]} ${month.year}"
 
@@ -162,6 +189,21 @@ object Formats {
         Recurrence.DAILY -> "Каждый день"
         Recurrence.WEEKLY -> "Каждую неделю"
         Recurrence.MONTHLY -> "Каждый месяц"
+    }
+
+    fun monthShort(number: Int): String = MONTHS_SHORT[(number - 1).coerceIn(0, 11)]
+
+    fun rangeLabel(start: LocalDate, endExclusive: LocalDate): String {
+        val end = endExclusive.minusDays(1)
+        return when {
+            start.year == end.year && start.monthValue == end.monthValue ->
+                "${start.dayOfMonth}\u2013${end.dayOfMonth} ${MONTHS_GEN[end.monthValue - 1]} ${start.year}"
+            start.year == end.year ->
+                "${start.dayOfMonth} ${MONTHS_GEN[start.monthValue - 1]} \u2013 " +
+                    "${end.dayOfMonth} ${MONTHS_GEN[end.monthValue - 1]} ${start.year}"
+            else ->
+                "${dateLabel(start, withYear = true)} \u2013 ${dateLabel(end, withYear = true)}"
+        }
     }
 
     fun recurrenceShort(recurrence: Recurrence): String = when (recurrence) {

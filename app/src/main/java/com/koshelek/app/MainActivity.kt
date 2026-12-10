@@ -1,5 +1,6 @@
 package com.koshelek.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,9 +28,24 @@ import com.koshelek.app.ui.theme.KoshelekTheme
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        const val EXTRA_OPEN_ADD = "com.koshelek.app.extra.OPEN_ADD"
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_OPEN_ADD, false)) {
+            openAddTransaction = true
+        }
+    }
+
+    private var openAddTransaction by androidx.compose.runtime.mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        openAddTransaction = intent?.getBooleanExtra(EXTRA_OPEN_ADD, false) == true
 
         setContent {
             val walletViewModel: WalletViewModel = viewModel()
@@ -47,7 +64,15 @@ class MainActivity : ComponentActivity() {
                     if (snapshot == null) {
                         LoadingScreen()
                     } else {
-                        AppRoot(viewModel = walletViewModel, data = snapshot)
+                        AppRoot(
+                            viewModel = walletViewModel,
+                            data = snapshot,
+                            openAddTransaction = openAddTransaction,
+                            onOpenAddHandled = {
+                                openAddTransaction = false
+                                this@MainActivity.intent?.removeExtra(EXTRA_OPEN_ADD)
+                            },
+                        )
                     }
                 }
             }
@@ -56,8 +81,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LoadingScreen() {
-    Surface(color = MaterialTheme.colorScheme.background) {
+private fun LoadingScreen() {    Surface(color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,

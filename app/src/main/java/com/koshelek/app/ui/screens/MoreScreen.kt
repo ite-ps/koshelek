@@ -57,6 +57,8 @@ fun MoreScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenRecurring: () -> Unit,
+    onOpenCurrencies: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -181,6 +183,20 @@ fun MoreScreen(
                         ),
                         onClick = onOpenRecurring,
                     )
+                    NavRow(
+                        icon = "currency",
+                        color = 0xFF4DB6ACL,
+                        title = "Валюты и курсы",
+                        subtitle = "Базовая валюта — рубль, курсы задаются вручную",
+                        onClick = onOpenCurrencies,
+                    )
+                    NavRow(
+                        icon = "search",
+                        color = 0xFF64B5F6L,
+                        title = "Поиск и история",
+                        subtitle = "Все операции с поиском и фильтрами",
+                        onClick = onOpenSearch,
+                    )
                 }
             }
 
@@ -229,7 +245,7 @@ fun MoreScreen(
                         icon = "info",
                         color = 0xFF90A4AEL,
                         title = "О приложении",
-                        subtitle = "Версия 1.0",
+                        subtitle = "Версия 1.1",
                         onClick = onOpenAbout,
                     )
                 }

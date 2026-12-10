@@ -3,6 +3,7 @@ package com.koshelek.app.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -46,8 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.koshelek.app.data.Account
 import com.koshelek.app.data.AppData
-import com.koshelek.app.data.Formats
+import com.koshelek.app.data.Currencies
 import com.koshelek.app.data.Defaults
+import com.koshelek.app.data.Formats
 import com.koshelek.app.data.newId
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.accountBalance
@@ -60,6 +63,7 @@ import com.koshelek.app.ui.components.IconBadge
 import com.koshelek.app.ui.components.IconPicker
 import com.koshelek.app.ui.components.ScreenTopBar
 import com.koshelek.app.ui.components.SectionTitle
+import com.koshelek.app.ui.totalBalance
 
 @Composable
 fun AccountsScreen(
@@ -70,7 +74,8 @@ fun AccountsScreen(
 ) {
     val active = data.accounts.filterNot { it.archived }
     val archived = data.accounts.filter { it.archived }
-    val total = active.sumOf { accountBalance(data, it.id) }
+    val total = totalBalance(data)
+    val hasForeign = active.any { it.currency != Currencies.BASE }
 
     Scaffold(
         topBar = { BackTopBar("Счета", onBack) },
@@ -113,6 +118,13 @@ fun AccountsScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
+                        if (hasForeign) {
+                            Text(
+                                "В пересчёте на рубли по курсам",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.65f),
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "${Formats.plural(active.size, "активный счёт", "активных счёта", "активных счетов")}",
@@ -147,6 +159,7 @@ fun AccountsScreen(
                             icon = account.icon,
                             color = account.color,
                             balance = accountBalance(data, account.id),
+                            currency = account.currency,
                             archived = false,
                             onClick = { onEditAccount(account.id) },
                         )
@@ -166,6 +179,7 @@ fun AccountsScreen(
                             icon = account.icon,
                             color = account.color,
                             balance = accountBalance(data, account.id),
+                            currency = account.currency,
                             archived = true,
                             onClick = { onEditAccount(account.id) },
                         )
@@ -182,6 +196,7 @@ private fun AccountCard(
     icon: String,
     color: Long,
     balance: Long,
+    currency: String,
     archived: Boolean,
     onClick: () -> Unit,
 ) {
@@ -208,14 +223,14 @@ private fun AccountCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (archived) "В архиве" else "Баланс",
+                    if (archived) "В архиве \u00B7 $currency" else "Баланс \u00B7 $currency",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                Formats.money(balance),
+                Formats.moneyIn(balance, currency),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
                 color = if (archived) MaterialTheme.colorScheme.onSurfaceVariant
@@ -243,6 +258,7 @@ fun AccountEditScreen(
         mutableStateOf(existing?.color ?: Defaults.accountColors.first())
     }
     var archived by rememberSaveable { mutableStateOf(existing?.archived ?: false) }
+    var currency by rememberSaveable { mutableStateOf(existing?.currency ?: Currencies.BASE) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
 
     val balanceCents = Formats.parseCents(balanceText) ?: 0L
@@ -252,6 +268,7 @@ fun AccountEditScreen(
     } else {
         0
     }
+    val currencyLocked = relatedTransactions > 0
 
     Scaffold(
         topBar = {
@@ -282,6 +299,30 @@ fun AccountEditScreen(
             )
 
             Spacer(Modifier.height(14.dp))
+            FieldLabel("Валюта")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Currencies.all.forEach { info ->
+                    FilterChip(
+                        selected = currency == info.code,
+                        enabled = !currencyLocked,
+                        onClick = { currency = info.code },
+                        label = { Text("${info.code} ${info.symbol}") },
+                    )
+                }
+            }
+            if (currencyLocked) {
+                Text(
+                    "У счёта уже есть операции — валюта зафиксирована.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
             OutlinedTextField(
                 value = balanceText,
                 onValueChange = { new ->
@@ -291,11 +332,13 @@ fun AccountEditScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Начальный баланс") },
-                suffix = { Text("₽") },
+                suffix = { Text(Currencies.symbol(currency)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = MaterialTheme.shapes.medium,
-                supportingText = { Text("Сколько денег было на счёте изначально") },
+                supportingText = {
+                    Text("Сколько денег было на счёте изначально (${Currencies.name(currency)})")
+                },
             )
 
             Spacer(Modifier.height(20.dp))
@@ -347,6 +390,7 @@ fun AccountEditScreen(
                             color = color,
                             initialBalanceCents = balanceCents,
                             archived = archived,
+                            currency = currency,
                         )
                     )
                 },

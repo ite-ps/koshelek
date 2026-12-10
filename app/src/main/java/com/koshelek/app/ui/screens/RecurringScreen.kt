@@ -59,11 +59,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.koshelek.app.data.AppData
+import com.koshelek.app.data.Currencies
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.Recurrence
 import com.koshelek.app.data.RecurringRule
 import com.koshelek.app.data.TxType
 import com.koshelek.app.data.category
+import com.koshelek.app.data.currencyOf
 import com.koshelek.app.data.newId
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.components.BackTopBar
@@ -189,7 +191,11 @@ fun RecurringScreen(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                Formats.signedMoney(rule.amountCents, rule.type),
+                                Formats.signedMoney(
+                                    rule.amountCents,
+                                    rule.type,
+                                    data.currencyOf(rule.accountId),
+                                ),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = if (rule.type == TxType.INCOME) {
@@ -254,6 +260,7 @@ fun RecurringEditScreen(
 
     val categories = data.categories.filter { it.type == type }
     val amountCents = Formats.parseCents(amountText) ?: 0L
+    val accountCurrency = data.currencyOf(accountId)
     val canSave = amountCents > 0L && accountId != null
 
     fun selectType(newType: TxType) {
@@ -307,10 +314,13 @@ fun RecurringEditScreen(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Сумма") },
-                suffix = { Text("₽") },
+                suffix = { Text(Currencies.symbol(accountCurrency)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = MaterialTheme.shapes.medium,
+                supportingText = {
+                    Text("Сумма в валюте выбранного счёта ($accountCurrency)")
+                },
             )
 
             Spacer(Modifier.height(16.dp))
@@ -347,7 +357,8 @@ fun RecurringEditScreen(
                         onClick = { accountId = account.id },
                         label = {
                             Text(
-                                account.name + if (account.archived) " (архив)" else "",
+                                account.name + " " + Currencies.symbol(account.currency) +
+                                    if (account.archived) " (архив)" else "",
                                 maxLines = 1,
                             )
                         },

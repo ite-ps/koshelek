@@ -4,6 +4,7 @@ import com.koshelek.app.data.Account
 import com.koshelek.app.data.AppData
 import com.koshelek.app.data.Budget
 import com.koshelek.app.data.Category
+import com.koshelek.app.data.Currencies
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.Transaction
 import com.koshelek.app.data.TxType
@@ -90,5 +91,90 @@ class WalletMathTest {
         assertEquals(110000L, food.spent)
         assertTrue(food.overspent)
         assertEquals(1f, food.fraction, 0.001f)
+    }
+
+    @Test
+    fun convertsBetweenCurrencies() {
+        val rates = Currencies.defaultRates()
+        assertEquals(900000L, convertCurrency(10000, "USD", "RUB", rates))
+        assertEquals(10000L, convertCurrency(900000, "RUB", "USD", rates))
+        assertEquals(9000L, convertCurrency(10000, "USD", "EUR", rates))
+    }
+
+    @Test
+    fun foreignAccountsAreConvertedInTotalBalance() {
+        val data = AppData(
+            accounts = listOf(
+                Account(id = "rub", name = "Рубли", initialBalanceCents = 500000),
+                Account(id = "usd", name = "Доллары", initialBalanceCents = 10000, currency = "USD"),
+            ),
+            rates = Currencies.defaultRates(),
+        )
+        assertEquals(1400000L, totalBalance(data))
+    }
+
+    @Test
+    fun crossCurrencyTransferUsesReceivedAmount() {
+        val data = AppData(
+            accounts = listOf(
+                Account(id = "usd", name = "Доллары", currency = "USD"),
+                Account(id = "rub", name = "Рубли"),
+            ),
+            rates = Currencies.defaultRates(),
+            transactions = listOf(
+                Transaction(
+                    type = TxType.TRANSFER,
+                    amountCents = 10000,
+                    accountId = "usd",
+                    toAccountId = "rub",
+                    toAmountCents = 850000,
+                    dateMillis = day(1),
+                )
+            ),
+        )
+        assertEquals(-10000L, accountBalance(data, "usd"))
+        assertEquals(850000L, accountBalance(data, "rub"))
+    }
+
+    @Test
+    fun crossCurrencyTransferAutoConvertsWhenReceivedAmountMissing() {
+        val data = AppData(
+            accounts = listOf(
+                Account(id = "usd", name = "Доллары", currency = "USD"),
+                Account(id = "rub", name = "Рубли"),
+            ),
+            rates = Currencies.defaultRates(),
+            transactions = listOf(
+                Transaction(
+                    type = TxType.TRANSFER,
+                    amountCents = 10000,
+                    accountId = "usd",
+                    toAccountId = "rub",
+                    dateMillis = day(1),
+                )
+            ),
+        )
+        assertEquals(900000L, accountBalance(data, "rub"))
+    }
+
+    @Test
+    fun budgetSpendingIsConvertedToBaseCurrency() {
+        val food = Category(id = "food", name = "Продукты", type = TxType.EXPENSE)
+        val data = AppData(
+            accounts = listOf(
+                Account(id = "usd", name = "Доллары", currency = "USD"),
+                Account(id = "rub", name = "Рубли"),
+            ),
+            categories = listOf(food),
+            budgets = listOf(Budget(id = "b", categoryId = "food", limitCents = 1000000)),
+            rates = Currencies.defaultRates(),
+            transactions = listOf(
+                Transaction(type = TxType.EXPENSE, amountCents = 10000, accountId = "usd", categoryId = "food", dateMillis = day(2)),
+                Transaction(type = TxType.EXPENSE, amountCents = 5000, accountId = "rub", categoryId = "food", dateMillis = day(3)),
+            ),
+        )
+        val progress = budgetProgress(data, month).first()
+        assertEquals(905000L, progress.spent)
+        assertEquals(0.905f, progress.fraction, 0.001f)
     }
 }

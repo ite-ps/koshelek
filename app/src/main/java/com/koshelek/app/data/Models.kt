@@ -20,6 +20,7 @@ data class Account(
     val color: Long = 0xFF6E8B74,
     val initialBalanceCents: Long = 0L,
     val archived: Boolean = false,
+    val currency: String = Currencies.BASE,
 )
 
 @Serializable
@@ -38,6 +39,7 @@ data class Transaction(
     val amountCents: Long,
     val accountId: String,
     val toAccountId: String? = null,
+    val toAmountCents: Long? = null,
     val categoryId: String? = null,
     val note: String = "",
     val dateMillis: Long = System.currentTimeMillis(),
@@ -72,12 +74,13 @@ data class Preferences(
 
 @Serializable
 data class AppData(
-    val schema: Int = 1,
+    val schema: Int = 2,
     val accounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
     val budgets: List<Budget> = emptyList(),
     val recurring: List<RecurringRule> = emptyList(),
+    val rates: List<CurrencyRate> = Currencies.defaultRates(),
     val preferences: Preferences = Preferences(),
     val seeded: Boolean = false,
 )
@@ -87,3 +90,5 @@ fun newId(): String = UUID.randomUUID().toString()
 fun AppData.account(id: String?): Account? = accounts.firstOrNull { it.id == id }
 fun AppData.category(id: String?): Category? = categories.firstOrNull { it.id == id }
 fun AppData.budgetFor(categoryId: String?): Budget? = budgets.firstOrNull { it.categoryId == categoryId }
+fun AppData.currencyOf(accountId: String?): String =
+    account(accountId)?.currency ?: Currencies.BASE

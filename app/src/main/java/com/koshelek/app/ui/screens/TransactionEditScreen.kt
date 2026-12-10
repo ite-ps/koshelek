@@ -55,16 +55,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.koshelek.app.data.AppData
+import com.koshelek.app.data.Currencies
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.Transaction
 import com.koshelek.app.data.TxType
 import com.koshelek.app.data.category
+import com.koshelek.app.data.currencyOf
 import com.koshelek.app.data.newId
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.components.BackTopBar
 import com.koshelek.app.ui.components.ConfirmDialog
 import com.koshelek.app.ui.components.FieldLabel
 import com.koshelek.app.ui.components.IconBadge
+import com.koshelek.app.ui.convertCurrency
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -98,6 +101,9 @@ fun TransactionEditScreen(
                 ?: data.accounts.firstOrNull { !it.archived && it.id != accountId }?.id
         )
     }
+    var toAmountText by rememberSaveable {
+        mutableStateOf(existing?.toAmountCents?.let { Formats.amountForInput(it) } ?: "")
+    }
     var dateMillis by rememberSaveable {
         mutableLongStateOf(existing?.dateMillis ?: System.currentTimeMillis())
     }
@@ -109,8 +115,25 @@ fun TransactionEditScreen(
     val categories = data.categories.filter { it.type == type }
     val amountCents = Formats.parseCents(amountText) ?: 0L
     val amountInvalid = amountText.isNotBlank() && Formats.parseCents(amountText) == null
+    val sourceCurrency = data.currencyOf(accountId)
+    val destinationCurrency = data.currencyOf(toAccountId)
+    val isCrossCurrency = type == TxType.TRANSFER && sourceCurrency != destinationCurrency
+    val convertedReceived = convertCurrency(
+        amountCents,
+        sourceCurrency,
+        destinationCurrency,
+        data.rates,
+    )
+    val manualReceived = Formats.parseCents(toAmountText)
+    val receivedInvalid = isCrossCurrency && toAmountText.isNotBlank() && manualReceived == null
+    val receivedCents = if (type == TxType.TRANSFER) {
+        if (isCrossCurrency) manualReceived ?: convertedReceived else amountCents
+    } else {
+        null
+    }
     val canSave = amountCents > 0L &&
         accountId != null &&
+        !receivedInvalid &&
         (type != TxType.TRANSFER || (toAccountId != null && toAccountId != accountId))
 
     fun selectType(newType: TxType) {
@@ -195,7 +218,7 @@ fun TransactionEditScreen(
                         style = MaterialTheme.typography.displaySmall,
                     )
                 },
-                suffix = { Text("₽", style = MaterialTheme.typography.titleLarge) },
+                suffix = { Text(Currencies.symbol(sourceCurrency), style = MaterialTheme.typography.titleLarge) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = MaterialTheme.shapes.large,
@@ -274,7 +297,8 @@ fun TransactionEditScreen(
                             },
                             label = {
                                 Text(
-                                    account.name + if (account.archived) " (архив)" else "",
+                                    account.name + " " + Currencies.symbol(account.currency) +
+                                        if (account.archived) " (архив)" else "",
                                     maxLines = 1,
                                 )
                             },
@@ -308,7 +332,12 @@ fun TransactionEditScreen(
                             FilterChip(
                                 selected = account.id == toAccountId,
                                 onClick = { toAccountId = account.id },
-                                label = { Text(account.name, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        account.name + " " + Currencies.symbol(account.currency),
+                                        maxLines = 1,
+                                    )
+                                },
                                 leadingIcon = {
                                     Icon(
                                         AppIcons.get(account.icon),
@@ -320,6 +349,36 @@ fun TransactionEditScreen(
                         }
                     }
                 }
+            }
+
+            if (isCrossCurrency) {
+                Spacer(Modifier.height(16.dp))
+                FieldLabel("Зачислено на счёт ($destinationCurrency)")
+                OutlinedTextField(
+                    value = toAmountText,
+                    onValueChange = { new ->
+                        if (new.length <= 15 && new.all { it.isDigit() || it == ',' || it == '.' || it == ' ' }) {
+                            toAmountText = new
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(Formats.amountForInput(convertedReceived)) },
+                    suffix = { Text(Currencies.symbol(destinationCurrency)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = MaterialTheme.shapes.medium,
+                    isError = receivedInvalid,
+                    supportingText = {
+                        Text(
+                            if (receivedInvalid) {
+                                "Введите корректную сумму"
+                            } else {
+                                "По курсу: ${Formats.moneyIn(convertedReceived, destinationCurrency)}. " +
+                                    "Оставьте пустым для автопересчёта."
+                            }
+                        )
+                    },
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -383,6 +442,7 @@ fun TransactionEditScreen(
                             amountCents = amountCents,
                             accountId = currentAccount,
                             toAccountId = if (type == TxType.TRANSFER) toAccountId else null,
+                            toAmountCents = if (type == TxType.TRANSFER) receivedCents else null,
                             categoryId = if (type == TxType.TRANSFER) null else categoryId,
                             note = note.trim(),
                             dateMillis = dateMillis,
@@ -417,7 +477,7 @@ fun TransactionEditScreen(
     if (showDelete && existing != null) {
         ConfirmDialog(
             title = "Удалить операцию?",
-            text = "Операция на ${Formats.money(existing.amountCents)} будет удалена безвозвратно.",
+            text = "Операция на ${Formats.moneyIn(existing.amountCents, data.currencyOf(existing.accountId))} будет удалена безвозвратно.",
             onConfirm = {
                 showDelete = false
                 onDelete(existing.id)

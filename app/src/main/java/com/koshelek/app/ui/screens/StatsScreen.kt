@@ -26,7 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,60 +38,128 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.koshelek.app.data.AppData
+import com.koshelek.app.data.Currencies
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.TxType
 import com.koshelek.app.data.category
+import com.koshelek.app.data.currencyOf
 import com.koshelek.app.ui.components.ChartSlice
 import com.koshelek.app.ui.components.DayBarsChart
 import com.koshelek.app.ui.components.DonutChart
 import com.koshelek.app.ui.components.EmptyState
-import com.koshelek.app.ui.components.MonthSwitcher
+import com.koshelek.app.ui.components.PeriodSwitcher
 import com.koshelek.app.ui.components.ScreenTopBar
 import com.koshelek.app.ui.components.SectionTitle
-import com.koshelek.app.ui.expenseOfMonth
-import com.koshelek.app.ui.incomeOfMonth
-import com.koshelek.app.ui.transactionsOfMonth
+import com.koshelek.app.ui.transactionBaseCents
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.TemporalAdjusters
+
+private enum class StatsMode(val label: String) {
+    WEEK("Неделя"),
+    MONTH("Месяц"),
+    YEAR("Год"),
+}
+
+private data class PeriodRange(
+    val start: LocalDate,
+    val endExclusive: LocalDate,
+    val title: String,
+)
+
+private fun periodRange(mode: StatsMode, anchor: LocalDate): PeriodRange = when (mode) {
+    StatsMode.WEEK -> {
+        val start = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val end = start.plusWeeks(1)
+        PeriodRange(start, end, Formats.rangeLabel(start, end))
+    }
+    StatsMode.MONTH -> {
+        val month = YearMonth.from(anchor)
+        val start = month.atDay(1)
+        val end = start.plusMonths(1)
+        PeriodRange(start, end, Formats.monthTitle(month))
+    }
+    StatsMode.YEAR -> {
+        val start = LocalDate.of(anchor.year, 1, 1)
+        val end = start.plusYears(1)
+        PeriodRange(start, end, anchor.year.toString())
+    }
+}
 
 @Composable
 fun StatsScreen(data: AppData) {
-    val now = YearMonth.now()
-    var year by rememberSaveable { mutableIntStateOf(now.year) }
-    var monthValue by rememberSaveable { mutableIntStateOf(now.monthValue) }
+    val today = LocalDate.now()
+    var modeName by rememberSaveable { mutableStateOf(StatsMode.MONTH.name) }
+    val mode = runCatching { StatsMode.valueOf(modeName) }.getOrDefault(StatsMode.MONTH)
+    var anchorEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    val anchor = LocalDate.ofEpochDay(anchorEpochDay)
     var selectedTypeName by rememberSaveable { mutableStateOf(TxType.EXPENSE.name) }
     val selectedType = runCatching { TxType.valueOf(selectedTypeName) }.getOrDefault(TxType.EXPENSE)
 
-    val month = YearMonth.of(year, monthValue)
-    val income = incomeOfMonth(data, month)
-    val expense = expenseOfMonth(data, month)
-    val net = income - expense
-    val monthTransactions = transactionsOfMonth(data, month)
+    val range = periodRange(mode, anchor)
+    val nextPeriodStart = when (mode) {
+        StatsMode.WEEK -> range.start.plusWeeks(1)
+        StatsMode.MONTH -> range.start.plusMonths(1)
+        StatsMode.YEAR -> range.start.plusYears(1)
+    }
+    val canGoNext = !nextPeriodStart.isAfter(today)
 
-    fun shiftMonth(delta: Long) {
-        val shifted = month.plusMonths(delta)
-        year = shifted.year
-        monthValue = shifted.monthValue
+    fun shiftPeriod(delta: Long) {
+        anchorEpochDay = when (mode) {
+            StatsMode.WEEK -> anchor.plusWeeks(delta)
+            StatsMode.MONTH -> anchor.plusMonths(delta)
+            StatsMode.YEAR -> anchor.plusYears(delta)
+        }.toEpochDay()
     }
 
-    val typeTransactions = monthTransactions.filter { it.type == selectedType }
+    val periodTransactions = data.transactions.filter {
+        val date = Formats.toLocalDate(it.dateMillis)
+        !date.isBefore(range.start) && date.isBefore(range.endExclusive)
+    }
+    val income = periodTransactions
+        .filter { it.type == TxType.INCOME }
+        .sumOf { transactionBaseCents(data, it) }
+    val expense = periodTransactions
+        .filter { it.type == TxType.EXPENSE }
+        .sumOf { transactionBaseCents(data, it) }
+    val net = income - expense
+    val hasForeign = periodTransactions.any { data.currencyOf(it.accountId) != Currencies.BASE }
+
+    val typeTransactions = periodTransactions.filter { it.type == selectedType }
     val slices = typeTransactions
         .groupBy { it.categoryId }
         .map { (categoryId, transactions) ->
             val category = data.category(categoryId)
             ChartSlice(
                 label = category?.name ?: "Без категории",
-                value = transactions.sumOf { it.amountCents },
+                value = transactions.sumOf { transactionBaseCents(data, it) },
                 color = Color(category?.color ?: 0xFF90A4AEL),
             )
         }
+        .filter { it.value > 0L }
         .sortedByDescending { it.value }
 
+    val total = slices.sumOf { it.value }
     val maxCategory = slices.maxOfOrNull { it.value } ?: 1L
-    val selectedTotal = slices.sumOf { it.value }
-    val dailyValues = (1..month.lengthOfMonth()).map { day ->
-        typeTransactions
-            .filter { Formats.toLocalDate(it.dateMillis).dayOfMonth == day }
-            .sumOf { it.amountCents }
+
+    val bucketValues: List<Long> = when (mode) {
+        StatsMode.WEEK -> (0L..6L).map { offset ->
+            val day = range.start.plusDays(offset)
+            typeTransactions
+                .filter { Formats.toLocalDate(it.dateMillis) == day }
+                .sumOf { transactionBaseCents(data, it) }
+        }
+        StatsMode.MONTH -> (1..YearMonth.from(range.start).lengthOfMonth()).map { day ->
+            typeTransactions
+                .filter { Formats.toLocalDate(it.dateMillis).dayOfMonth == day }
+                .sumOf { transactionBaseCents(data, it) }
+        }
+        StatsMode.YEAR -> (1..12).map { month ->
+            typeTransactions
+                .filter { Formats.toLocalDate(it.dateMillis).monthValue == month }
+                .sumOf { transactionBaseCents(data, it) }
+        }
     }
 
     Scaffold(
@@ -105,26 +173,50 @@ fun StatsScreen(data: AppData) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
         ) {
             item {
-                MonthSwitcher(
-                    month = month,
-                    onPrevious = { shiftMonth(-1) },
-                    onNext = { shiftMonth(1) },
-                    canGoNext = month < now,
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    StatsMode.entries.forEachIndexed { index, value ->
+                        SegmentedButton(
+                            selected = mode == value,
+                            onClick = { modeName = value.name },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = StatsMode.entries.size,
+                            ),
+                            label = { Text(value.label) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                PeriodSwitcher(
+                    label = range.title,
+                    onPrevious = { shiftPeriod(-1) },
+                    onNext = { shiftPeriod(1) },
+                    canGoNext = canGoNext,
                 )
-            }
-
-            item {
                 Spacer(Modifier.height(12.dp))
                 SummaryCard(income = income, expense = expense, net = net)
+                Text(
+                    buildString {
+                        append(Formats.operations(periodTransactions.size))
+                        if (hasForeign) append(" \u00B7 в пересчёте на рубли по курсам")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+                )
                 Spacer(Modifier.height(16.dp))
             }
 
-            if (monthTransactions.isEmpty()) {
+            if (periodTransactions.isEmpty()) {
                 item {
                     EmptyState(
                         icon = "percent",
-                        title = "Нет данных за этот месяц",
-                        text = "Добавьте операции, и здесь появятся графики по категориям и дням.",
+                        title = "Нет данных за этот период",
+                        text = when (mode) {
+                            StatsMode.WEEK -> "За выбранную неделю операций нет."
+                            StatsMode.MONTH -> "За выбранный месяц операций нет."
+                            StatsMode.YEAR -> "За выбранный год операций нет."
+                        },
                     )
                 }
             } else {
@@ -151,16 +243,15 @@ fun StatsScreen(data: AppData) {
                         EmptyState(
                             icon = "other",
                             title = if (selectedType == TxType.EXPENSE) "Расходов нет" else "Доходов нет",
-                            text = "За выбранный месяц операций этого типа не найдено.",
+                            text = "За выбранный период операций этого типа не найдено.",
                         )
                     }
                 } else {
                     item {
                         CategoryChartCard(
                             slices = slices,
-                            total = selectedTotal,
+                            total = total,
                             title = if (selectedType == TxType.EXPENSE) "Структура расходов" else "Структура доходов",
-                            maxCategory = maxCategory,
                         )
                     }
 
@@ -174,10 +265,15 @@ fun StatsScreen(data: AppData) {
                             ),
                         ) {
                             Column(Modifier.padding(18.dp)) {
-                                SectionTitle("По дням")
+                                SectionTitle(
+                                    when (mode) {
+                                        StatsMode.WEEK, StatsMode.MONTH -> "По дням"
+                                        StatsMode.YEAR -> "По месяцам"
+                                    }
+                                )
                                 Spacer(Modifier.height(14.dp))
                                 DayBarsChart(
-                                    values = dailyValues,
+                                    values = bucketValues,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(110.dp),
@@ -188,16 +284,11 @@ fun StatsScreen(data: AppData) {
                                     },
                                 )
                                 Spacer(Modifier.height(8.dp))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("1", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("10", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("20", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(
-                                        "${month.lengthOfMonth()}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                BucketLabels(
+                                    mode = mode,
+                                    start = range.start,
+                                    daysInMonth = YearMonth.from(range.start).lengthOfMonth(),
+                                )
                             }
                         }
                     }
@@ -212,12 +303,12 @@ fun StatsScreen(data: AppData) {
                             ),
                         ) {
                             Column(Modifier.padding(18.dp)) {
-                                SectionTitle("Крупнейшие категории")
+                                SectionTitle("Категории по сумме")
                                 Spacer(Modifier.height(8.dp))
                                 slices.forEach { slice ->
                                     TopCategoryRow(
                                         slice = slice,
-                                        total = selectedTotal,
+                                        total = total,
                                         maxCategory = maxCategory,
                                     )
                                 }
@@ -288,7 +379,6 @@ private fun CategoryChartCard(
     slices: List<ChartSlice>,
     total: Long,
     title: String,
-    maxCategory: Long,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -394,6 +484,53 @@ private fun TopCategoryRow(slice: ChartSlice, total: Long, maxCategory: Long) {
                         .height(6.dp)
                         .background(slice.color, CircleShape),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BucketLabels(mode: StatsMode, start: LocalDate, daysInMonth: Int) {
+    when (mode) {
+        StatsMode.WEEK -> {
+            Row(Modifier.fillMaxWidth()) {
+                (0..6).forEach { offset ->
+                    Text(
+                        Formats.weekdayShort(start.plusDays(offset.toLong())),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        StatsMode.MONTH -> {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                listOf("1", "10", "20", daysInMonth.toString()).forEach {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        StatsMode.YEAR -> {
+            Row(Modifier.fillMaxWidth()) {
+                (1..12).forEach { month ->
+                    Text(
+                        Formats.monthShort(month),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

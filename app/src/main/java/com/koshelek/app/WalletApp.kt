@@ -2,6 +2,7 @@ package com.koshelek.app
 
 import android.app.Application
 import com.koshelek.app.data.WalletRepository
+import com.koshelek.app.widget.WidgetUpdater
 
 class WalletApp : Application() {
 
@@ -10,6 +11,8 @@ class WalletApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        repository = WalletRepository(filesDir)
+        repository = WalletRepository(filesDir) { data ->
+            WidgetUpdater.updateAll(this, data)
+        }
     }
 }

@@ -109,4 +109,44 @@ class CsvTest {
         assertEquals(6, second.transactions.size)
         assertEquals(2, second.accounts.size)
     }
+
+    @Test
+    fun currencyRoundTrip() {
+        val data = AppData(
+            accounts = listOf(
+                Account(id = "usd", name = "Доллары", currency = "USD"),
+                Account(id = "eur", name = "Евро", currency = "EUR"),
+            ),
+            transactions = listOf(
+                Transaction(
+                    type = TxType.EXPENSE,
+                    amountCents = 1250,
+                    accountId = "usd",
+                    note = "Кофе",
+                    dateMillis = date(12, 7),
+                ),
+                Transaction(
+                    type = TxType.TRANSFER,
+                    amountCents = 1000,
+                    accountId = "usd",
+                    toAccountId = "eur",
+                    toAmountCents = 900,
+                    note = "Обмен",
+                    dateMillis = date(12, 8),
+                ),
+            ),
+        )
+
+        val csv = Csv.export(data)
+        val (imported, result) = Csv.import(csv, AppData())
+        assertEquals(2, result.added)
+
+        val accounts = imported.accounts.associateBy { it.name }
+        assertEquals("USD", accounts["Доллары"]!!.currency)
+        assertEquals("EUR", accounts["Евро"]!!.currency)
+
+        val transfer = imported.transactions.first { it.type == TxType.TRANSFER }
+        assertEquals(1000L, transfer.amountCents)
+        assertEquals(900L, transfer.toAmountCents)
+    }
 }

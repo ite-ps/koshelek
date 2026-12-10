@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Кошелёк</string>
+    <string name="widget_name">Кошелёк — баланс</string>
+    <string name="widget_description">Баланс, расходы за месяц и быстрый доступ к новой операции</string>
+    <string name="widget_title">Кошелёк</string>
+    <string name="widget_month_expenses">Расходы за месяц</string>
+    <string name="widget_add">Добавить операцию</string>
+    <string name="widget_plus">+</string>
+    <string name="widget_placeholder_balance">— ₽</string>
+    <string name="widget_placeholder_expense">—</string>
 </resources>
