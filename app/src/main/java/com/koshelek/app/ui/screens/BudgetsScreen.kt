@@ -286,7 +286,9 @@ fun BudgetEditScreen(
     onBack: () -> Unit,
 ) {
     val existing = data.budgets.firstOrNull { it.id == budgetId }
-    val expenseCategories = data.categories.filter { it.type == TxType.EXPENSE }
+    val expenseCategories = data.categories.filter {
+        it.type == TxType.EXPENSE && it.parentId == null
+    }
 
     val availableCategories = if (existing != null) {
         expenseCategories

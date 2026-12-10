@@ -3,6 +3,7 @@ package com.koshelek.app.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,16 +16,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,8 +43,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.koshelek.app.data.AppData
@@ -50,6 +50,8 @@ import com.koshelek.app.data.Category
 import com.koshelek.app.data.Defaults
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.TxType
+import com.koshelek.app.data.category
+import com.koshelek.app.data.childCategories
 import com.koshelek.app.data.newId
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.components.BackTopBar
@@ -65,12 +67,13 @@ import com.koshelek.app.ui.components.ScreenTopBar
 fun CategoriesScreen(
     data: AppData,
     onAddCategory: (TxType) -> Unit,
+    onAddSubcategory: (String) -> Unit,
     onEditCategory: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var typeName by rememberSaveable { mutableStateOf(TxType.EXPENSE.name) }
     val type = runCatching { TxType.valueOf(typeName) }.getOrDefault(TxType.EXPENSE)
-    val categories = data.categories.filter { it.type == type }
+    val topLevel = data.categories.filter { it.type == type && it.parentId == null }
 
     Scaffold(
         topBar = { BackTopBar("Категории", onBack) },
@@ -90,7 +93,7 @@ fun CategoriesScreen(
                 .fillMaxWidth()
                 .padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -107,10 +110,10 @@ fun CategoriesScreen(
                         label = { Text("Доходы") },
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
             }
 
-            if (categories.isEmpty()) {
+            if (topLevel.isEmpty()) {
                 item {
                     EmptyState(
                         icon = "other",
@@ -122,43 +125,134 @@ fun CategoriesScreen(
                 }
             }
 
-            items(categories, key = { it.id }) { category ->
-                val usage = data.transactions.count { it.categoryId == category.id }
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onEditCategory(category.id) },
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ),
-                ) {
+            topLevel.forEach { parent ->
+                val children = data.childCategories(parent.id)
+                val childIds = children.map { it.id }.toSet()
+                val operations = data.transactions.count {
+                    it.categoryId == parent.id || it.categoryId in childIds
+                }
+
+                item(key = parent.id) {
+                    CategoryGroupCard(
+                        parent = parent,
+                        children = children,
+                        operationCount = operations,
+                        childOperations = { child ->
+                            data.transactions.count { it.categoryId == child.id }
+                        },
+                        onEdit = { onEditCategory(parent.id) },
+                        onEditChild = onEditCategory,
+                        onAddSubcategory = { onAddSubcategory(parent.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryGroupCard(
+    parent: Category,
+    children: List<Category>,
+    operationCount: Int,
+    childOperations: (Category) -> Int,
+    onEdit: () -> Unit,
+    onEditChild: (String) -> Unit,
+    onAddSubcategory: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onEdit)
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconBadge(parent.icon, parent.color, size = 42.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        parent.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        buildString {
+                            append(Formats.operations(operationCount))
+                            if (children.isNotEmpty()) {
+                                append(" \u00B7 ")
+                                append(
+                                    "${children.size} " + Formats.plural(
+                                        children.size,
+                                        "подкатегория",
+                                        "подкатегории",
+                                        "подкатегорий",
+                                    )
+                                )
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (children.isNotEmpty()) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 66.dp, end = 14.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+                children.forEach { child ->
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEditChild(child.id) }
+                            .padding(start = 58.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        IconBadge(category.icon, category.color, size = 42.dp)
-                        Spacer(Modifier.width(12.dp))
+                        IconBadge(child.icon, child.color, size = 30.dp)
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                category.name,
-                                style = MaterialTheme.typography.bodyLarge,
+                                child.name,
+                                style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                Formats.operations(usage),
-                                style = MaterialTheme.typography.bodySmall,
+                                Formats.operations(childOperations(child)),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text(
-                            if (type == TxType.EXPENSE) "\u2212" else "+",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
+            }
+
+            TextButton(
+                onClick = onAddSubcategory,
+                modifier = Modifier.padding(start = 48.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("Добавить подкатегорию")
             }
         }
     }
@@ -169,36 +263,69 @@ fun CategoryEditScreen(
     data: AppData,
     categoryId: String?,
     initialTypeName: String?,
+    initialParentId: String?,
     onSave: (Category) -> Unit,
     onDelete: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val existing = data.categories.firstOrNull { it.id == categoryId }
+    val fixedParentId = existing?.parentId ?: initialParentId
+    val fixedParent = fixedParentId?.let { data.category(it) }
     val initialType = existing?.type
+        ?: fixedParent?.type
         ?: runCatching { TxType.valueOf(initialTypeName ?: "") }.getOrDefault(TxType.EXPENSE)
 
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
-    var icon by rememberSaveable { mutableStateOf(existing?.icon ?: "other") }
+    var icon by rememberSaveable {
+        mutableStateOf(existing?.icon ?: fixedParent?.icon ?: "other")
+    }
     var color by rememberSaveable {
         mutableStateOf(
             existing?.color
+                ?: fixedParent?.color
                 ?: Defaults.categoryColors[data.categories.size % Defaults.categoryColors.size]
         )
     }
+    var parentId by rememberSaveable {
+        mutableStateOf(existing?.parentId ?: initialParentId)
+    }
     var showDelete by rememberSaveable { mutableStateOf(false) }
 
-    val usage = if (existing != null) {
-        data.transactions.count { it.categoryId == existing.id }
+    val selectedParent = parentId?.let { data.category(it) }
+    val availableParents = data.categories.filter {
+        it.type == initialType && it.parentId == null && it.id != existing?.id
+    }
+    val isSubcategory = if (existing != null) fixedParent != null else selectedParent != null
+    val childCount = if (existing != null) {
+        data.categories.count { it.parentId == existing.id }
     } else {
         0
     }
-    val hasBudget = existing != null && data.budgets.any { it.categoryId == existing.id }
+    val childIds = if (existing != null) {
+        data.categories.filter { it.parentId == existing.id }.map { it.id }.toSet()
+    } else {
+        emptySet()
+    }
+    val usage = if (existing != null) {
+        data.transactions.count { it.categoryId == existing.id || it.categoryId in childIds }
+    } else {
+        0
+    }
+    val hasBudget = existing != null && (
+        data.budgets.any { it.categoryId == existing.id } ||
+            data.budgets.any { it.categoryId in childIds }
+        )
     val canSave = name.isNotBlank()
 
     Scaffold(
         topBar = {
             BackTopBar(
-                title = if (existing != null) "Изменить категорию" else "Новая категория",
+                title = when {
+                    existing != null && isSubcategory -> "Изменить подкатегорию"
+                    existing != null -> "Изменить категорию"
+                    isSubcategory -> "Новая подкатегория"
+                    else -> "Новая категория"
+                },
                 onBack = onBack,
             )
         },
@@ -217,7 +344,11 @@ fun CategoryEditScreen(
                 IconBadge(icon, color, size = 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    if (initialType == TxType.EXPENSE) "Категория расходов" else "Категория доходов",
+                    when {
+                        isSubcategory -> "Подкатегория категории «${selectedParent?.name}»"
+                        initialType == TxType.EXPENSE -> "Категория расходов"
+                        else -> "Категория доходов"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,10 +360,44 @@ fun CategoryEditScreen(
                 onValueChange = { if (it.length <= 40) name = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Название") },
-                placeholder = { Text("Например, Продукты") },
+                placeholder = {
+                    Text(if (isSubcategory) "Например, Пятёрочка" else "Например, Продукты")
+                },
                 singleLine = true,
                 shape = MaterialTheme.shapes.medium,
             )
+
+            if (existing == null && initialParentId == null) {
+                Spacer(Modifier.height(20.dp))
+                FieldLabel("Родительская категория")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = parentId == null,
+                        onClick = { parentId = null },
+                        label = { Text("Без родителя") },
+                    )
+                    availableParents.forEach { candidate ->
+                        FilterChip(
+                            selected = parentId == candidate.id,
+                            onClick = {
+                                parentId = candidate.id
+                                icon = candidate.icon
+                                color = candidate.color
+                            },
+                            label = { Text(candidate.name, maxLines = 1) },
+                        )
+                    }
+                }
+                Text(
+                    "Если выбрать категорию, новая станет её подкатегорией.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                )
+            }
 
             Spacer(Modifier.height(20.dp))
             FieldLabel("Иконка")
@@ -260,6 +425,7 @@ fun CategoryEditScreen(
                             type = initialType,
                             icon = icon,
                             color = color,
+                            parentId = parentId,
                         )
                     )
                 },
@@ -278,7 +444,10 @@ fun CategoryEditScreen(
                     onClick = { showDelete = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Удалить категорию", color = MaterialTheme.colorScheme.error)
+                    Text(
+                        if (isSubcategory) "Удалить подкатегорию" else "Удалить категорию",
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -289,6 +458,9 @@ fun CategoryEditScreen(
         val extra = buildString {
             if (usage > 0) {
                 append("У ${Formats.operations(usage)} категория станет «Без категории». ")
+            }
+            if (childCount > 0) {
+                append("Подкатегории (${childCount}) тоже будут удалены. ")
             }
             if (hasBudget) append("Бюджет категории тоже будет удалён.")
         }.trim()

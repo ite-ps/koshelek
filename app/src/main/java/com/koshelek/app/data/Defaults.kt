@@ -16,44 +16,152 @@ object Defaults {
     val categoryIcons = listOf(
         "groceries", "cafe", "transport", "home", "health", "fun",
         "clothes", "phone", "subscriptions", "education", "pets", "gift",
-        "travel", "sport", "salary", "freelance", "percent", "other"
+        "travel", "sport", "salary", "freelance", "percent", "marketplace",
+        "people", "other"
     )
 
     val accountIcons = listOf("wallet", "card", "cash", "bank", "savings", "phone")
 
-    fun seed(): AppData {
-        val categories = defaultCategories()
-        return AppData(
-            accounts = listOf(
-                Account(name = "Наличные", icon = "cash", color = accountColors[0]),
-                Account(name = "Карта", icon = "card", color = accountColors[1]),
+    private data class CategorySpec(
+        val name: String,
+        val type: TxType,
+        val icon: String,
+        val color: Long,
+        val subcategories: List<String> = emptyList(),
+    )
+
+    private fun categorySpecs(): List<CategorySpec> {
+        var colorIndex = 0
+        fun nextColor(): Long = categoryColors[colorIndex++ % categoryColors.size]
+
+        return listOf(
+            CategorySpec(
+                name = "Продукты",
+                type = TxType.EXPENSE,
+                icon = "groceries",
+                color = nextColor(),
+                subcategories = listOf(
+                    "Магнит", "Пятёрочка", "Перекрёсток", "Лента", "Дикси",
+                    "ВкусВилл", "Ашан", "Метро", "О'Кей", "Самокат",
+                ),
             ),
-            categories = categories,
-            seeded = true,
+            CategorySpec("Кафе и рестораны", TxType.EXPENSE, "cafe", nextColor()),
+            CategorySpec(
+                name = "Транспорт",
+                type = TxType.EXPENSE,
+                icon = "transport",
+                color = nextColor(),
+                subcategories = listOf(
+                    "Такси", "Автобус", "Метро", "Электричка", "Каршеринг", "Бензин",
+                ),
+            ),
+            CategorySpec("Жильё", TxType.EXPENSE, "home", nextColor()),
+            CategorySpec("Здоровье", TxType.EXPENSE, "health", nextColor()),
+            CategorySpec("Развлечения", TxType.EXPENSE, "fun", nextColor()),
+            CategorySpec("Одежда", TxType.EXPENSE, "clothes", nextColor()),
+            CategorySpec("Связь и интернет", TxType.EXPENSE, "phone", nextColor()),
+            CategorySpec("Подписки", TxType.EXPENSE, "subscriptions", nextColor()),
+            CategorySpec("Образование", TxType.EXPENSE, "education", nextColor()),
+            CategorySpec("Питомцы", TxType.EXPENSE, "pets", nextColor()),
+            CategorySpec(
+                name = "Маркетплейсы",
+                type = TxType.EXPENSE,
+                icon = "marketplace",
+                color = nextColor(),
+                subcategories = listOf(
+                    "Ozon", "Wildberries", "AliExpress", "Яндекс Маркет", "Мегамаркет",
+                ),
+            ),
+            CategorySpec(
+                name = "Переводы людям",
+                type = TxType.EXPENSE,
+                icon = "people",
+                color = nextColor(),
+                subcategories = listOf(
+                    "Другу", "Родственникам", "По номеру телефона", "На карту",
+                    "Возврат долга", "Другое",
+                ),
+            ),
+            CategorySpec("Другое", TxType.EXPENSE, "other", nextColor()),
+            CategorySpec("Подарки", TxType.INCOME, "gift", nextColor()),
+            CategorySpec("Зарплата", TxType.INCOME, "salary", nextColor()),
+            CategorySpec("Фриланс", TxType.INCOME, "freelance", nextColor()),
+            CategorySpec("Проценты", TxType.INCOME, "percent", nextColor()),
+            CategorySpec("Другое", TxType.INCOME, "other", nextColor()),
         )
     }
 
+    fun seed(): AppData = AppData(
+        accounts = listOf(
+            Account(name = "Наличные", icon = "cash", color = accountColors[0]),
+            Account(name = "Карта", icon = "card", color = accountColors[1]),
+        ),
+        categories = defaultCategories(),
+        seeded = true,
+        schema = 3,
+    )
+
     fun defaultCategories(): List<Category> {
-        var color = 0
-        fun col(): Long = categoryColors[color % categoryColors.size].also { color++ }
-        return listOf(
-            Category(name = "Продукты", type = TxType.EXPENSE, icon = "groceries", color = col()),
-            Category(name = "Кафе и рестораны", type = TxType.EXPENSE, icon = "cafe", color = col()),
-            Category(name = "Транспорт", type = TxType.EXPENSE, icon = "transport", color = col()),
-            Category(name = "Жильё", type = TxType.EXPENSE, icon = "home", color = col()),
-            Category(name = "Здоровье", type = TxType.EXPENSE, icon = "health", color = col()),
-            Category(name = "Развлечения", type = TxType.EXPENSE, icon = "fun", color = col()),
-            Category(name = "Одежда", type = TxType.EXPENSE, icon = "clothes", color = col()),
-            Category(name = "Связь и интернет", type = TxType.EXPENSE, icon = "phone", color = col()),
-            Category(name = "Подписки", type = TxType.EXPENSE, icon = "subscriptions", color = col()),
-            Category(name = "Образование", type = TxType.EXPENSE, icon = "education", color = col()),
-            Category(name = "Питомцы", type = TxType.EXPENSE, icon = "pets", color = col()),
-            Category(name = "Подарки", type = TxType.INCOME, icon = "gift", color = col()),
-            Category(name = "Зарплата", type = TxType.INCOME, icon = "salary", color = col()),
-            Category(name = "Фриланс", type = TxType.INCOME, icon = "freelance", color = col()),
-            Category(name = "Проценты", type = TxType.INCOME, icon = "percent", color = col()),
-            Category(name = "Другое", type = TxType.EXPENSE, icon = "other", color = col()),
-            Category(name = "Другое", type = TxType.INCOME, icon = "other", color = col()),
-        )
+        val result = mutableListOf<Category>()
+        categorySpecs().forEach { spec ->
+            val parent = Category(
+                name = spec.name,
+                type = spec.type,
+                icon = spec.icon,
+                color = spec.color,
+            )
+            result += parent
+            spec.subcategories.forEach { subName ->
+                result += Category(
+                    name = subName,
+                    type = spec.type,
+                    icon = spec.icon,
+                    color = spec.color,
+                    parentId = parent.id,
+                )
+            }
+        }
+        return result
+    }
+
+    /**
+     * Добавляет подкатегории и новые категории к данным версий до 1.3.
+     * Выполняется один раз: после миграции schema = 3.
+     */
+    fun migrateCategories(data: AppData): AppData {
+        if (data.schema >= 3) return data
+
+        val categories = data.categories.toMutableList()
+
+        categorySpecs().forEach { spec ->
+            val existingParent = categories.firstOrNull {
+                it.parentId == null &&
+                    it.type == spec.type &&
+                    it.name.equals(spec.name, ignoreCase = true)
+            }
+            val parent = existingParent ?: Category(
+                name = spec.name,
+                type = spec.type,
+                icon = spec.icon,
+                color = spec.color,
+            ).also { categories += it }
+
+            spec.subcategories.forEach { subName ->
+                val exists = categories.any {
+                    it.parentId == parent.id && it.name.equals(subName, ignoreCase = true)
+                }
+                if (!exists) {
+                    categories += Category(
+                        name = subName,
+                        type = spec.type,
+                        icon = parent.icon,
+                        color = parent.color,
+                        parentId = parent.id,
+                    )
+                }
+            }
+        }
+
+        return data.copy(categories = categories, schema = 3)
     }
 }

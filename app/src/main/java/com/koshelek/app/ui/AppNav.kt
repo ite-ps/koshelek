@@ -65,14 +65,14 @@ object Routes {
     const val ABOUT = "about"
 
     const val ACCOUNT_EDIT = "accountEdit?accountId={accountId}"
-    const val CATEGORY_EDIT = "categoryEdit?categoryId={categoryId}&type={type}"
+    const val CATEGORY_EDIT = "categoryEdit?categoryId={categoryId}&parentId={parentId}&type={type}"
     const val RECURRING_EDIT = "recurringEdit?ruleId={ruleId}"
     const val BUDGET_EDIT = "budgetEdit?budgetId={budgetId}"
     const val TRANSACTION_EDIT = "transactionEdit?transactionId={transactionId}&type={type}"
 
     fun accountEdit(id: String? = null) = "accountEdit?accountId=${id.orEmpty()}"
-    fun categoryEdit(id: String? = null, type: TxType? = null) =
-        "categoryEdit?categoryId=${id.orEmpty()}&type=${type?.name.orEmpty()}"
+    fun categoryEdit(id: String? = null, type: TxType? = null, parentId: String? = null) =
+        "categoryEdit?categoryId=${id.orEmpty()}&parentId=${parentId.orEmpty()}&type=${type?.name.orEmpty()}"
     fun recurringEdit(id: String? = null) = "recurringEdit?ruleId=${id.orEmpty()}"
     fun budgetEdit(id: String? = null) = "budgetEdit?budgetId=${id.orEmpty()}"
     fun transactionEdit(id: String? = null, type: TxType? = null) =
@@ -242,6 +242,7 @@ fun AppRoot(
                 CategoriesScreen(
                     data = data,
                     onAddCategory = { navController.navigate(Routes.categoryEdit(type = it)) },
+                    onAddSubcategory = { navController.navigate(Routes.categoryEdit(parentId = it)) },
                     onEditCategory = { navController.navigate(Routes.categoryEdit(id = it)) },
                     onBack = { navController.popBackStack() },
                 )
@@ -254,6 +255,10 @@ fun AppRoot(
                         type = NavType.StringType
                         defaultValue = ""
                     },
+                    navArgument("parentId") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
                     navArgument("type") {
                         type = NavType.StringType
                         defaultValue = ""
@@ -261,11 +266,13 @@ fun AppRoot(
                 ),
             ) { entry ->
                 val categoryId = entry.arguments?.getString("categoryId")?.takeIf { it.isNotBlank() }
+                val parentId = entry.arguments?.getString("parentId")?.takeIf { it.isNotBlank() }
                 val typeName = entry.arguments?.getString("type")?.takeIf { it.isNotBlank() }
                 CategoryEditScreen(
                     data = data,
                     categoryId = categoryId,
                     initialTypeName = typeName,
+                    initialParentId = parentId,
                     onSave = {
                         viewModel.saveCategory(it)
                         navController.popBackStack()

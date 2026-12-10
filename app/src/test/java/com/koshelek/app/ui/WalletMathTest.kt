@@ -177,4 +177,34 @@ class WalletMathTest {
         assertEquals(905000L, progress.spent)
         assertEquals(0.905f, progress.fraction, 0.001f)
     }
+
+    @Test
+    fun subcategoryExpensesRollUpToParentBudget() {
+        val products = Category(id = "products", name = "Продукты", type = TxType.EXPENSE)
+        val magnit = Category(
+            id = "magnit",
+            name = "Магнит",
+            type = TxType.EXPENSE,
+            parentId = products.id,
+        )
+        val data = AppData(
+            accounts = listOf(Account(id = "cash", name = "Наличные")),
+            categories = listOf(products, magnit),
+            budgets = listOf(Budget(id = "budget", categoryId = products.id, limitCents = 100000)),
+            transactions = listOf(
+                Transaction(
+                    type = TxType.EXPENSE,
+                    amountCents = 25000,
+                    accountId = "cash",
+                    categoryId = magnit.id,
+                    dateMillis = day(2),
+                )
+            ),
+        )
+
+        assertEquals(mapOf(products.id to 25000L), spentByCategory(data, month))
+        val progress = budgetProgress(data, month).first()
+        assertEquals(products.id, progress.category.id)
+        assertEquals(25000L, progress.spent)
+    }
 }

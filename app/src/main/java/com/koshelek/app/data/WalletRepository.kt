@@ -51,6 +51,7 @@ class WalletRepository(
         }.getOrNull()
 
         var data = loaded ?: Defaults.seed()
+        if (data.schema < 3) data = Defaults.migrateCategories(data)
         if (!data.seeded) data = data.copy(seeded = true)
         data = RecurringEngine.applyDue(data, LocalDate.now())
 

@@ -65,7 +65,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text("Кошелёк", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Версия 1.2",
+                "Версия 1.3",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -80,7 +80,8 @@ fun AboutScreen(onBack: () -> Unit) {
             ) {
                 Text(
                     "Простой и быстрый учёт доходов и расходов в стиле Material You. " +
-                        "Несколько валют, поиск, бюджеты и виджет. Без рекламы, без регистрации и без интернета.",
+                        "Подкатегории магазинов и транспорта, несколько валют, поиск, бюджеты и виджет. " +
+                        "Без рекламы, без регистрации и без интернета.",
                     modifier = Modifier.padding(18.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -97,6 +98,12 @@ fun AboutScreen(onBack: () -> Unit) {
                     color = 0xFF81C784L,
                     title = "Material You",
                     text = "Динамические цвета из обоев на Android 12+ и фирменная палитра на старых версиях.",
+                )
+                FeatureRow(
+                    icon = "marketplace",
+                    color = 0xFFFFB74DL,
+                    title = "Подкатегории и сети",
+                    text = "Магнит, Пятёрочка, Ozon, такси, автобус и переводы людям — точный учёт внутри категорий.",
                 )
                 FeatureRow(
                     icon = "currency",

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Percent
 import androidx.compose.material.icons.rounded.Pets
 import androidx.compose.material.icons.rounded.Redeem
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Subscriptions
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Work
@@ -63,6 +65,8 @@ object AppIcons {
         "currency" to Icons.Rounded.CurrencyExchange,
         "search" to Icons.Rounded.Search,
         "widget" to Icons.Rounded.Widgets,
+        "marketplace" to Icons.Rounded.Storefront,
+        "people" to Icons.Rounded.People,
         "export" to Icons.Rounded.FileDownload,
         "import" to Icons.Rounded.FileUpload,
         "palette" to Icons.Rounded.Palette,

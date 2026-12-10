@@ -149,4 +149,42 @@ class CsvTest {
         assertEquals(1000L, transfer.amountCents)
         assertEquals(900L, transfer.toAmountCents)
     }
+
+    @Test
+    fun subcategoryRoundTrip() {
+        val parent = Category(id = "parent-food", name = "Продукты", type = TxType.EXPENSE)
+        val child = Category(
+            id = "child-magnit",
+            name = "Магнит",
+            type = TxType.EXPENSE,
+            parentId = parent.id,
+        )
+        val data = AppData(
+            accounts = listOf(Account(id = "card", name = "Карта")),
+            categories = listOf(parent, child),
+            transactions = listOf(
+                Transaction(
+                    type = TxType.EXPENSE,
+                    amountCents = 150000,
+                    accountId = "card",
+                    categoryId = child.id,
+                    note = "Продукты на неделю",
+                    dateMillis = date(12, 9),
+                )
+            ),
+        )
+
+        val csv = Csv.export(data)
+        assertTrue(csv.contains("Подкатегория"))
+
+        val (imported, result) = Csv.import(csv, AppData())
+        assertEquals(1, result.added)
+        val transactionCategoryId = imported.transactions.first().categoryId
+        val transactionCategory = imported.categories.first { it.id == transactionCategoryId }
+        assertEquals("Магнит", transactionCategory.name)
+        assertEquals(
+            "Продукты",
+            imported.categories.first { it.id == transactionCategory.parentId }.name,
+        )
+    }
 }

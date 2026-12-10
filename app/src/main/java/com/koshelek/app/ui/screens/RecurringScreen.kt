@@ -69,6 +69,7 @@ import com.koshelek.app.data.currencyOf
 import com.koshelek.app.data.newId
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.components.BackTopBar
+import com.koshelek.app.ui.components.CategoryPicker
 import com.koshelek.app.ui.components.ConfirmDialog
 import com.koshelek.app.ui.components.EmptyState
 import com.koshelek.app.ui.components.FieldLabel
@@ -237,7 +238,7 @@ fun RecurringEditScreen(
     var categoryId by rememberSaveable {
         mutableStateOf(
             existing?.categoryId
-                ?: data.categories.firstOrNull { it.type == startType }?.id
+                ?: data.categories.firstOrNull { it.type == startType && it.parentId == null }?.id
         )
     }
     var accountId by rememberSaveable {
@@ -258,7 +259,6 @@ fun RecurringEditScreen(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDelete by rememberSaveable { mutableStateOf(false) }
 
-    val categories = data.categories.filter { it.type == type }
     val amountCents = Formats.parseCents(amountText) ?: 0L
     val accountCurrency = data.currencyOf(accountId)
     val canSave = amountCents > 0L && accountId != null
@@ -267,7 +267,7 @@ fun RecurringEditScreen(
         typeName = newType.name
         val current = data.category(categoryId)
         if (current == null || current.type != newType) {
-            categoryId = data.categories.firstOrNull { it.type == newType }?.id
+            categoryId = data.categories.firstOrNull { it.type == newType && it.parentId == null }?.id
         }
     }
 
@@ -324,26 +324,12 @@ fun RecurringEditScreen(
             )
 
             Spacer(Modifier.height(16.dp))
-            FieldLabel("Категория")
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                categories.forEach { category ->
-                    FilterChip(
-                        selected = category.id == categoryId,
-                        onClick = { categoryId = category.id },
-                        label = { Text(category.name, maxLines = 1) },
-                        leadingIcon = {
-                            Icon(
-                                AppIcons.get(category.icon),
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-            }
+            CategoryPicker(
+                data = data,
+                type = type,
+                selectedCategoryId = categoryId,
+                onSelect = { categoryId = it },
+            )
 
             Spacer(Modifier.height(16.dp))
             FieldLabel("Счёт")

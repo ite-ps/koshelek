@@ -245,7 +245,7 @@ fun MoreScreen(
                         icon = "info",
                         color = 0xFF90A4AEL,
                         title = "О приложении",
-                        subtitle = "Версия 1.2",
+                        subtitle = "Версия 1.3",
                         onClick = onOpenAbout,
                     )
                 }

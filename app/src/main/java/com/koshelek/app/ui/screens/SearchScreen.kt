@@ -38,6 +38,7 @@ import com.koshelek.app.data.TxType
 import com.koshelek.app.data.account
 import com.koshelek.app.data.category
 import com.koshelek.app.data.currencyOf
+import com.koshelek.app.data.parentCategory
 import com.koshelek.app.ui.components.BackTopBar
 import com.koshelek.app.ui.components.EmptyState
 import com.koshelek.app.ui.components.TransactionRow
@@ -65,12 +66,14 @@ fun SearchScreen(
             if (normalized.isEmpty()) return@filter true
 
             val category = data.category(transaction.categoryId)
+            val parent = data.parentCategory(category)
             val account = data.account(transaction.accountId)
             val toAccount = data.account(transaction.toAccountId)
             val haystack = buildString {
                 append(transaction.note.lowercase())
                 append(' ')
                 category?.name?.lowercase()?.let { append(it).append(' ') }
+                parent?.name?.lowercase()?.let { append(it).append(' ') }
                 account?.name?.lowercase()?.let { append(it).append(' ') }
                 toAccount?.name?.lowercase()?.let { append(it).append(' ') }
                 append(Formats.amountForInput(transaction.amountCents).lowercase())

@@ -80,14 +80,15 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteCategory(id: String) = repository.update { data ->
+        val removedIds = data.categories.filter { it.id == id || it.parentId == id }.map { it.id }.toSet()
         data.copy(
-            categories = data.categories.filterNot { it.id == id },
+            categories = data.categories.filterNot { it.id in removedIds },
             transactions = data.transactions.map {
-                if (it.categoryId == id) it.copy(categoryId = null) else it
+                if (it.categoryId in removedIds) it.copy(categoryId = null) else it
             },
-            budgets = data.budgets.filterNot { it.categoryId == id },
+            budgets = data.budgets.filterNot { it.categoryId in removedIds },
             recurring = data.recurring.map {
-                if (it.categoryId == id) it.copy(categoryId = null) else it
+                if (it.categoryId in removedIds) it.copy(categoryId = null) else it
             },
         )
     }

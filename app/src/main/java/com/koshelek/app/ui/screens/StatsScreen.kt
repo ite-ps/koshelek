@@ -43,6 +43,8 @@ import com.koshelek.app.data.Formats
 import com.koshelek.app.data.TxType
 import com.koshelek.app.data.category
 import com.koshelek.app.data.currencyOf
+import com.koshelek.app.data.parentCategory
+import com.koshelek.app.data.rootCategoryId
 import com.koshelek.app.ui.components.ChartSlice
 import com.koshelek.app.ui.components.DayBarsChart
 import com.koshelek.app.ui.components.DonutChart
@@ -128,7 +130,7 @@ fun StatsScreen(data: AppData) {
 
     val typeTransactions = periodTransactions.filter { it.type == selectedType }
     val slices = typeTransactions
-        .groupBy { it.categoryId }
+        .groupBy { data.rootCategoryId(it.categoryId) }
         .map { (categoryId, transactions) ->
             val category = data.category(categoryId)
             ChartSlice(
@@ -142,6 +144,22 @@ fun StatsScreen(data: AppData) {
 
     val total = slices.sumOf { it.value }
     val maxCategory = slices.maxOfOrNull { it.value } ?: 1L
+
+    val subcategorySlices = typeTransactions
+        .filter { data.category(it.categoryId)?.parentId != null }
+        .groupBy { it.categoryId }
+        .mapNotNull { (categoryId, transactions) ->
+            val child = data.category(categoryId) ?: return@mapNotNull null
+            val parent = data.parentCategory(child)
+            ChartSlice(
+                label = (parent?.name?.let { "$it \u00B7 " } ?: "") + child.name,
+                value = transactions.sumOf { transactionBaseCents(data, it) },
+                color = Color(child.color),
+            )
+        }
+        .filter { it.value > 0L }
+        .sortedByDescending { it.value }
+    val maxSubcategory = subcategorySlices.maxOfOrNull { it.value } ?: 1L
 
     val bucketValues: List<Long> = when (mode) {
         StatsMode.WEEK -> (0L..6L).map { offset ->
@@ -311,6 +329,31 @@ fun StatsScreen(data: AppData) {
                                         total = total,
                                         maxCategory = maxCategory,
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    if (subcategorySlices.isNotEmpty()) {
+                        item {
+                            Spacer(Modifier.height(16.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = MaterialTheme.shapes.large,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                ),
+                            ) {
+                                Column(Modifier.padding(18.dp)) {
+                                    SectionTitle("Подкатегории")
+                                    Spacer(Modifier.height(8.dp))
+                                    subcategorySlices.forEach { slice ->
+                                        TopCategoryRow(
+                                            slice = slice,
+                                            total = total,
+                                            maxCategory = maxSubcategory,
+                                        )
+                                    }
                                 }
                             }
                         }

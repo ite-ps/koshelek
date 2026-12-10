@@ -30,6 +30,7 @@ data class Category(
     val type: TxType,
     val icon: String = "other",
     val color: Long = 0xFF90A4AE,
+    val parentId: String? = null,
 )
 
 @Serializable
@@ -74,7 +75,7 @@ data class Preferences(
 
 @Serializable
 data class AppData(
-    val schema: Int = 2,
+    val schema: Int = 3,
     val accounts: List<Account> = emptyList(),
     val categories: List<Category> = emptyList(),
     val transactions: List<Transaction> = emptyList(),
@@ -92,3 +93,15 @@ fun AppData.category(id: String?): Category? = categories.firstOrNull { it.id ==
 fun AppData.budgetFor(categoryId: String?): Budget? = budgets.firstOrNull { it.categoryId == categoryId }
 fun AppData.currencyOf(accountId: String?): String =
     account(accountId)?.currency ?: Currencies.BASE
+
+fun AppData.parentCategory(category: Category?): Category? =
+    category?.parentId?.let { parentId -> categories.firstOrNull { it.id == parentId } }
+
+fun AppData.rootCategory(category: Category?): Category? =
+    parentCategory(category) ?: category
+
+fun AppData.childCategories(parentId: String?): List<Category> =
+    if (parentId == null) emptyList() else categories.filter { it.parentId == parentId }
+
+fun AppData.rootCategoryId(categoryId: String?): String? =
+    category(categoryId)?.let { it.parentId ?: it.id }

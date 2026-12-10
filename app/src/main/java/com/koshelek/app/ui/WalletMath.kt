@@ -11,6 +11,7 @@ import com.koshelek.app.data.TxType
 import com.koshelek.app.data.account
 import com.koshelek.app.data.category
 import com.koshelek.app.data.currencyOf
+import com.koshelek.app.data.rootCategory
 import java.time.YearMonth
 import kotlin.math.roundToLong
 
@@ -83,13 +84,15 @@ fun expenseOfMonth(data: AppData, month: YearMonth): Long =
         .filter { it.type == TxType.EXPENSE }
         .sumOf { transactionBaseCents(data, it) }
 
-fun spentByCategory(data: AppData, month: YearMonth): Map<String, Long> =
-    transactionsOfMonth(data, month)
+fun spentByCategory(data: AppData, month: YearMonth): Map<String, Long> {
+    val rootIds = data.categories.associate { it.id to (it.parentId ?: it.id) }
+    return transactionsOfMonth(data, month)
         .filter { it.type == TxType.EXPENSE && it.categoryId != null }
-        .groupBy { it.categoryId!! }
+        .groupBy { rootIds[it.categoryId] ?: it.categoryId!! }
         .mapValues { entry ->
             entry.value.sumOf { transactionBaseCents(data, it) }
         }
+}
 
 data class BudgetProgress(
     val budget: Budget,
@@ -106,7 +109,8 @@ fun budgetProgress(data: AppData, month: YearMonth): List<BudgetProgress> {
     val spent = spentByCategory(data, month)
     return data.budgets
         .mapNotNull { budget ->
-            val category = data.category(budget.categoryId) ?: return@mapNotNull null
+            val category = data.category(budget.categoryId)?.let { data.rootCategory(it) }
+                ?: return@mapNotNull null
             if (category.type != TxType.EXPENSE) return@mapNotNull null
             BudgetProgress(budget, category, spent[category.id] ?: 0L)
         }

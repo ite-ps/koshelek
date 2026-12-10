@@ -12,11 +12,11 @@ object Csv {
     fun export(data: AppData): String {
         val accountNames = data.accounts.associate { it.id to it.name }
         val accountCurrencies = data.accounts.associate { it.id to it.currency }
-        val categoryNames = data.categories.associate { it.id to it.name }
 
         val header = listOf(
             "Дата", "Тип", "Сумма", "Категория", "Счёт", "Счёт получателя",
             "Заметка", "Валюта", "Сумма получателя", "Валюта получателя",
+            "Подкатегория",
         ).joinToString(SEP.toString())
 
         val rows = data.transactions
@@ -24,6 +24,9 @@ object Csv {
             .map { tx ->
                 val sourceCurrency = accountCurrencies[tx.accountId] ?: Currencies.BASE
                 val destinationCurrency = tx.toAccountId?.let { accountCurrencies[it] }.orEmpty()
+                val category = data.category(tx.categoryId)
+                val parentCategory = category?.let { data.rootCategory(it) }
+                val subcategoryName = if (category?.parentId != null) category.name else ""
                 val received = if (tx.type == TxType.TRANSFER) {
                     tx.toAmountCents ?: if (sourceCurrency == destinationCurrency) {
                         tx.amountCents
@@ -37,13 +40,14 @@ object Csv {
                     Formats.csvDateTime(tx.dateMillis),
                     typeLabel(tx.type),
                     Formats.plainAmount(tx.amountCents),
-                    categoryNames[tx.categoryId] ?: "",
+                    parentCategory?.name ?: "",
                     accountNames[tx.accountId] ?: "",
                     tx.toAccountId?.let { accountNames[it] } ?: "",
                     tx.note,
                     sourceCurrency,
                     received?.let { Formats.plainAmount(it) } ?: "",
                     if (tx.type == TxType.TRANSFER) destinationCurrency else "",
+                    subcategoryName,
                 ).joinToString(SEP.toString()) { escape(it) }
             }
 
@@ -87,7 +91,7 @@ object Csv {
         fun categoryByName(name: String, type: TxType): Category? {
             if (name.isBlank()) return null
             val existing = categories.firstOrNull {
-                it.type == type && it.name.equals(name, ignoreCase = true)
+                it.parentId == null && it.type == type && it.name.equals(name, ignoreCase = true)
             }
             if (existing != null) return existing
             val created = Category(
@@ -95,6 +99,23 @@ object Csv {
                 type = type,
                 icon = guessIcon(name, type),
                 color = Defaults.categoryColors[abs(name.hashCode()) % Defaults.categoryColors.size],
+            )
+            categories.add(created)
+            return created
+        }
+
+        fun subcategoryByName(parent: Category?, name: String, type: TxType): Category? {
+            if (parent == null || name.isBlank()) return null
+            val existing = categories.firstOrNull {
+                it.parentId == parent.id && it.name.equals(name, ignoreCase = true)
+            }
+            if (existing != null) return existing
+            val created = Category(
+                name = name,
+                type = type,
+                icon = parent.icon,
+                color = parent.color,
+                parentId = parent.id,
             )
             categories.add(created)
             return created
@@ -124,7 +145,9 @@ object Csv {
             when (type) {
                 TxType.EXPENSE, TxType.INCOME -> {
                     val account = accountByName(accountName, rowCurrency)
-                    val category = categoryByName(cell(3), type)
+                    val parentCategory = categoryByName(cell(3), type)
+                    val subcategory = subcategoryByName(parentCategory, cell(10), type)
+                    val category = subcategory ?: parentCategory
                     imported += Transaction(
                         type = type,
                         amountCents = amount,

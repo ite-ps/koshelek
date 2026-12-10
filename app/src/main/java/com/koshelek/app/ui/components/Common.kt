@@ -59,6 +59,7 @@ import com.koshelek.app.data.TxType
 import com.koshelek.app.data.account
 import com.koshelek.app.data.category
 import com.koshelek.app.data.currencyOf
+import com.koshelek.app.data.parentCategory
 import com.koshelek.app.ui.AppIcons
 import com.koshelek.app.ui.transferReceivedCents
 import java.time.YearMonth
@@ -287,6 +288,7 @@ fun TransactionRow(
     onClick: () -> Unit,
 ) {
     val category = data.category(transaction.categoryId)
+    val parent = data.parentCategory(category)
     val account = data.account(transaction.accountId)
     val toAccount = data.account(transaction.toAccountId)
     val isTransfer = transaction.type == TxType.TRANSFER
@@ -302,6 +304,10 @@ fun TransactionRow(
             append(" \u2192 ")
             append(toAccount?.name ?: "—")
         } else {
+            if (parent != null) {
+                append(parent.name)
+                append(" \u00B7 ")
+            }
             append(account?.name ?: "—")
         }
         if (transaction.note.isNotBlank()) {
