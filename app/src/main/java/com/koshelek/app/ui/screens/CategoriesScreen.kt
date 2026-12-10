@@ -2,6 +2,7 @@ package com.koshelek.app.ui.screens
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,14 +21,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -39,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,11 +76,13 @@ fun CategoriesScreen(
     onAddCategory: (TxType) -> Unit,
     onAddSubcategory: (String) -> Unit,
     onEditCategory: (String) -> Unit,
+    onDeleteCategory: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var typeName by rememberSaveable { mutableStateOf(TxType.EXPENSE.name) }
     val type = runCatching { TxType.valueOf(typeName) }.getOrDefault(TxType.EXPENSE)
     val topLevel = data.categories.filter { it.type == type && it.parentId == null }
+    var deleteTarget by remember { mutableStateOf<Category?>(null) }
 
     Scaffold(
         topBar = { BackTopBar("Категории", onBack) },
@@ -143,10 +152,52 @@ fun CategoriesScreen(
                         onEdit = { onEditCategory(parent.id) },
                         onEditChild = onEditCategory,
                         onAddSubcategory = { onAddSubcategory(parent.id) },
+                        onDelete = { deleteTarget = it },
                     )
                 }
             }
         }
+    }
+
+    deleteTarget?.let { target ->
+        val children = data.childCategories(target.id)
+        val childIds = children.map { it.id }.toSet()
+        val operations = data.transactions.count {
+            it.categoryId == target.id || it.categoryId in childIds
+        }
+        val hasBudget = data.budgets.any {
+            it.categoryId == target.id || it.categoryId in childIds
+        }
+        val isChild = target.parentId != null
+
+        ConfirmDialog(
+            title = when {
+                isChild -> "Удалить подкатегорию?"
+                children.isNotEmpty() -> "Удалить категорию и подкатегории?"
+                else -> "Удалить категорию?"
+            },
+            text = buildString {
+                append("«${target.name}» будет удалена. ")
+                if (children.isNotEmpty()) {
+                    append("Подкатегории (${children.size}) тоже будут удалены. ")
+                }
+                if (operations > 0) {
+                    append(
+                        if (operations == 1) {
+                            "1 операция станет «Без категории». "
+                        } else {
+                            "${Formats.operations(operations)} станут «Без категории». "
+                        }
+                    )
+                }
+                if (hasBudget) append("Бюджет категории тоже будет удалён.")
+            }.trim(),
+            onConfirm = {
+                onDeleteCategory(target.id)
+                deleteTarget = null
+            },
+            onDismiss = { deleteTarget = null },
+        )
     }
 }
 
@@ -159,7 +210,10 @@ private fun CategoryGroupCard(
     onEdit: () -> Unit,
     onEditChild: (String) -> Unit,
     onAddSubcategory: () -> Unit,
+    onDelete: (Category) -> Unit,
 ) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -203,11 +257,54 @@ private fun CategoryGroupCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Icon(
-                    Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Box {
+                    IconButton(onClick = { menuExpanded = true }) {
+                        Icon(
+                            Icons.Rounded.MoreVert,
+                            contentDescription = "Действия с категорией",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Изменить") },
+                            onClick = {
+                                menuExpanded = false
+                                onEdit()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Edit, contentDescription = null)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Добавить подкатегорию") },
+                            onClick = {
+                                menuExpanded = false
+                                onAddSubcategory()
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.Add, contentDescription = null)
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Удалить") },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete(parent)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                )
+                            },
+                        )
+                    }
+                }
             }
 
             if (children.isNotEmpty()) {
@@ -220,7 +317,7 @@ private fun CategoryGroupCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onEditChild(child.id) }
-                            .padding(start = 58.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+                            .padding(start = 58.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconBadge(child.icon, child.color, size = 30.dp)
@@ -236,6 +333,13 @@ private fun CategoryGroupCard(
                                 Formats.operations(childOperations(child)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { onDelete(child) }) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = "Удалить подкатегорию",
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
                     }

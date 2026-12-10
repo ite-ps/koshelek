@@ -105,3 +105,20 @@ fun AppData.childCategories(parentId: String?): List<Category> =
 
 fun AppData.rootCategoryId(categoryId: String?): String? =
     category(categoryId)?.let { it.parentId ?: it.id }
+
+fun AppData.deleteCategoryCascade(id: String): AppData {
+    val removedIds = categories
+        .filter { it.id == id || it.parentId == id }
+        .map { it.id }
+        .toSet()
+    return copy(
+        categories = categories.filterNot { it.id in removedIds },
+        transactions = transactions.map {
+            if (it.categoryId in removedIds) it.copy(categoryId = null) else it
+        },
+        budgets = budgets.filterNot { it.categoryId in removedIds },
+        recurring = recurring.map {
+            if (it.categoryId in removedIds) it.copy(categoryId = null) else it
+        },
+    )
+}

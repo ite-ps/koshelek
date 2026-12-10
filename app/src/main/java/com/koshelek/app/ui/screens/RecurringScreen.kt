@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -224,6 +225,7 @@ fun RecurringEditScreen(
     ruleId: String?,
     onSave: (RecurringRule) -> Unit,
     onDelete: (String) -> Unit,
+    onManageCategories: () -> Unit,
     onBack: () -> Unit,
 ) {
     val existing = data.recurring.firstOrNull { it.id == ruleId }
@@ -262,6 +264,14 @@ fun RecurringEditScreen(
     val amountCents = Formats.parseCents(amountText) ?: 0L
     val accountCurrency = data.currencyOf(accountId)
     val canSave = amountCents > 0L && accountId != null
+
+    LaunchedEffect(data.categories) {
+        if (categoryId != null && data.category(categoryId) == null) {
+            categoryId = data.categories.firstOrNull {
+                it.type == type && it.parentId == null
+            }?.id
+        }
+    }
 
     fun selectType(newType: TxType) {
         typeName = newType.name
@@ -329,6 +339,7 @@ fun RecurringEditScreen(
                 type = type,
                 selectedCategoryId = categoryId,
                 onSelect = { categoryId = it },
+                onManageCategories = onManageCategories,
             )
 
             Spacer(Modifier.height(16.dp))

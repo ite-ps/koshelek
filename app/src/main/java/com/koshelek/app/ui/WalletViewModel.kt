@@ -13,6 +13,7 @@ import com.koshelek.app.data.Category
 import com.koshelek.app.data.Csv
 import com.koshelek.app.data.CurrencyRate
 import com.koshelek.app.data.Defaults
+import com.koshelek.app.data.deleteCategoryCascade
 import com.koshelek.app.data.Formats
 import com.koshelek.app.data.RecurringRule
 import com.koshelek.app.data.Transaction
@@ -80,17 +81,7 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun deleteCategory(id: String) = repository.update { data ->
-        val removedIds = data.categories.filter { it.id == id || it.parentId == id }.map { it.id }.toSet()
-        data.copy(
-            categories = data.categories.filterNot { it.id in removedIds },
-            transactions = data.transactions.map {
-                if (it.categoryId in removedIds) it.copy(categoryId = null) else it
-            },
-            budgets = data.budgets.filterNot { it.categoryId in removedIds },
-            recurring = data.recurring.map {
-                if (it.categoryId in removedIds) it.copy(categoryId = null) else it
-            },
-        )
+        data.deleteCategoryCascade(id)
     }
 
     // --- Budgets ---

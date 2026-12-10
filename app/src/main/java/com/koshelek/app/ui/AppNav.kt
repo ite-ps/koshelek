@@ -244,6 +244,7 @@ fun AppRoot(
                     onAddCategory = { navController.navigate(Routes.categoryEdit(type = it)) },
                     onAddSubcategory = { navController.navigate(Routes.categoryEdit(parentId = it)) },
                     onEditCategory = { navController.navigate(Routes.categoryEdit(id = it)) },
+                    onDeleteCategory = { viewModel.deleteCategory(it) },
                     onBack = { navController.popBackStack() },
                 )
             }
@@ -316,6 +317,7 @@ fun AppRoot(
                         viewModel.deleteRule(it)
                         navController.popBackStack()
                     },
+                    onManageCategories = { navController.navigate(Routes.CATEGORIES) },
                     onBack = { navController.popBackStack() },
                 )
             }
@@ -373,6 +375,7 @@ fun AppRoot(
                         viewModel.deleteTransaction(it)
                         navController.popBackStack()
                     },
+                    onManageCategories = { navController.navigate(Routes.CATEGORIES) },
                     onBack = { navController.popBackStack() },
                 )
             }

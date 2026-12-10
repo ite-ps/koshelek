@@ -65,7 +65,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text("Кошелёк", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Версия 1.3",
+                "Версия 1.4",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -103,7 +103,7 @@ fun AboutScreen(onBack: () -> Unit) {
                     icon = "marketplace",
                     color = 0xFFFFB74DL,
                     title = "Подкатегории и сети",
-                    text = "Магнит, Пятёрочка, Ozon, такси, автобус и переводы людям — точный учёт внутри категорий.",
+                    text = "Магнит, Пятёрочка, Ozon, такси и переводы людям. Добавляйте и удаляйте категории и подкатегории через меню.",
                 )
                 FeatureRow(
                     icon = "currency",

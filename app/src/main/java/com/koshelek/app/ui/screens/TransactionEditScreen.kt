@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ fun TransactionEditScreen(
     initialTypeName: String?,
     onSave: (Transaction) -> Unit,
     onDelete: (String) -> Unit,
+    onManageCategories: () -> Unit,
     onBack: () -> Unit,
 ) {
     val existing = data.transactions.firstOrNull { it.id == transactionId }
@@ -135,6 +137,14 @@ fun TransactionEditScreen(
         accountId != null &&
         !receivedInvalid &&
         (type != TxType.TRANSFER || (toAccountId != null && toAccountId != accountId))
+
+    LaunchedEffect(data.categories) {
+        if (categoryId != null && data.category(categoryId) == null) {
+            categoryId = data.categories.firstOrNull {
+                it.type == type && it.parentId == null
+            }?.id
+        }
+    }
 
     fun selectType(newType: TxType) {
         typeName = newType.name
@@ -246,6 +256,7 @@ fun TransactionEditScreen(
                     type = type,
                     selectedCategoryId = categoryId,
                     onSelect = { categoryId = it },
+                    onManageCategories = onManageCategories,
                 )
             }
 
